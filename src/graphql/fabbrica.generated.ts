@@ -2591,12 +2591,6 @@ export type OptionalAppExtension = {
   app?: OptionalApp | undefined;
   /** The ID of the app extension. */
   id?: AppExtension['id'] | undefined;
-  /**
- * Extension identifier, unique per app. Null when the app does not declare one.
- *
- * Added in Saleor 3.23.
- */
-  identifier?: AppExtension['identifier'] | undefined;
   /** Label of the extension to show in the dashboard. */
   label?: AppExtension['label'] | undefined;
   /**
@@ -2905,12 +2899,6 @@ export const defineAppManifestBrandLogoFactory: DefineTypeFactoryInterface<
 
 export type OptionalAppManifestExtension = {
   __typename?: 'AppManifestExtension';
-  /**
- * Extension identifier, unique per app. Null when the app does not declare one.
- *
- * Added in Saleor 3.23.
- */
-  identifier?: AppManifestExtension['identifier'] | undefined;
   /** Label of the extension to show in the dashboard. */
   label?: AppManifestExtension['label'] | undefined;
   /**
