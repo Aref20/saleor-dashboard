@@ -1,5 +1,5 @@
-import { ChannelCollectionData } from "@dashboard/channels/utils";
-import { CollectionDetailsQuery, SearchProductsQuery } from "@dashboard/graphql";
+import { type ChannelCollectionData } from "@dashboard/channels/utils";
+import { type CollectionDetailsQuery, type SearchProductsQuery } from "@dashboard/graphql";
 import { mapEdgesToItems } from "@dashboard/utils/maps";
 
 export const createChannelsChangeHandler =
@@ -44,4 +44,19 @@ export const getProductsFromSearchResults = (searchResults: SearchProductsQuery 
   }
 
   return mapEdgesToItems(searchResults.search)?.filter(suggestedProduct => suggestedProduct.id);
+};
+
+type SearchProduct = NonNullable<ReturnType<typeof getProductsFromSearchResults>>[number];
+
+export const excludeProductsInCollection = (
+  products: SearchProduct[],
+  collectionId: string | undefined,
+): SearchProduct[] => {
+  if (!collectionId) {
+    return products;
+  }
+
+  return products.filter(
+    product => !product.collections?.some(collection => collection.id === collectionId),
+  );
 };

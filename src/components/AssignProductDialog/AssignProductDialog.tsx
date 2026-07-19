@@ -1,12 +1,15 @@
-import { ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
-import { DashboardModal } from "@dashboard/components/Modal";
-import { Container, DialogProps, FetchMoreProps } from "@dashboard/types";
-import { FormattedMessage } from "react-intl";
+import { type ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
+import { type ProductWhereInput } from "@dashboard/graphql";
+import { type Container, type DialogProps, type FetchMoreProps } from "@dashboard/types";
 
+import { hasReferenceTypeConstraints } from "../AssignAttributeValueDialog/mergeReferenceTypeWhereConstraints";
+import {
+  type InitialConstraints,
+  ModalProductFilterProvider,
+} from "../ModalFilters/entityConfigs/ModalProductFilterProvider";
 import { AssignProductDialogMulti } from "./AssignProductDialogMulti";
 import { AssignProductDialogSingle } from "./AssignProductDialogSingle";
-import { messages } from "./messages";
-import { Products, SelectedChannel } from "./types";
+import { type Products, type SelectedChannel } from "./types";
 
 export interface AssignProductDialogProps extends FetchMoreProps, DialogProps {
   confirmButtonState: ConfirmButtonTransitionState;
@@ -15,7 +18,11 @@ export interface AssignProductDialogProps extends FetchMoreProps, DialogProps {
   productUnavailableText?: string;
   selectedIds?: Record<string, boolean>;
   loading: boolean;
-  onFetch: (value: string) => void;
+  onFilterChange?: (
+    filterVariables: ProductWhereInput,
+    channel: string | undefined,
+    query: string,
+  ) => void;
   // name is part of Container interface
   onSubmit: (data: Array<Container & Omit<Partial<Products[number]>, "name">>) => void;
   labels?: {
@@ -23,32 +30,49 @@ export interface AssignProductDialogProps extends FetchMoreProps, DialogProps {
   };
   selectionMode?: "single" | "multiple";
   selectedId?: string;
+  excludedFilters?: string[];
+  initialConstraints?: InitialConstraints;
 }
 
-const AssignProductDialog = (props: AssignProductDialogProps) => {
-  const { selectionMode = "multiple", ...restProps } = props;
+export const AssignProductDialog = (props: AssignProductDialogProps): JSX.Element => {
+  const {
+    selectionMode = "multiple",
+    excludedFilters,
+    initialConstraints,
+    open,
+    onClose,
+    ...restProps
+  } = props;
 
-  const { open, onClose } = props;
+  const skipFetchOnOpen = hasReferenceTypeConstraints(initialConstraints);
 
-  const handleClose = () => {
-    onClose();
-  };
+  const dialogContent =
+    selectionMode === "single" ? (
+      <AssignProductDialogSingle
+        open={open}
+        onClose={onClose}
+        skipFetchOnOpen={skipFetchOnOpen}
+        {...restProps}
+      />
+    ) : (
+      <AssignProductDialogMulti
+        open={open}
+        onClose={onClose}
+        skipFetchOnOpen={skipFetchOnOpen}
+        {...restProps}
+      />
+    );
 
   return (
-    <DashboardModal onChange={handleClose} open={open}>
-      <DashboardModal.Content size="sm" __gridTemplateRows="auto auto 1fr auto">
-        <DashboardModal.Header>
-          <FormattedMessage {...messages.assignVariantDialogHeader} />
-        </DashboardModal.Header>
-        {selectionMode === "single" ? (
-          <AssignProductDialogSingle {...restProps} />
-        ) : (
-          <AssignProductDialogMulti {...restProps} />
-        )}
-      </DashboardModal.Content>
-    </DashboardModal>
+    <ModalProductFilterProvider
+      excludedFilters={excludedFilters}
+      initialConstraints={initialConstraints}
+    >
+      {dialogContent}
+    </ModalProductFilterProvider>
   );
 };
 
 AssignProductDialog.displayName = "AssignProductDialog";
+
 export default AssignProductDialog;

@@ -1,8 +1,8 @@
 import { getAbsoluteApiUrl } from "@dashboard/config";
-import { FlagList } from "@dashboard/featureFlags";
-import { Dialog, SingleAction } from "@dashboard/types";
+import { type FlagList } from "@dashboard/featureFlags";
+import { type Dialog, type SingleAction } from "@dashboard/types";
 import { stringifyQs } from "@dashboard/utils/urls";
-import { ThemeType } from "@saleor/app-sdk/app-bridge";
+import { type ThemeType } from "@saleor/app-sdk/app-bridge";
 import urlJoin from "url-join";
 
 export const LegacyAppSections = {
@@ -214,13 +214,9 @@ export const ExtensionsUrls = {
   // (these are navigation items app can install in dashboard)
   resolveDashboardUrlFromAppCompleteUrl: (
     appCompleteUrl: string,
-    appUrl?: string,
-    appId?: string,
+    appUrl: string,
+    appId: string,
   ) => {
-    if (!appUrl || !appId) {
-      return appUrl;
-    }
-
     const deepSubPath = appCompleteUrl.replace(appUrl, "");
     const dashboardUrl = urlJoin(
       ExtensionsPaths.resolveViewManifestExtension(encodeURIComponent(appId)),
@@ -231,15 +227,7 @@ export const ExtensionsUrls = {
   },
 
   // Used to resolve app url in iframe
-  resolveAppCompleteUrlFromDashboardUrl: (
-    dashboardUrl: string,
-    appUrl?: string,
-    appId?: string,
-  ) => {
-    if (!appUrl || !appId) {
-      return appUrl;
-    }
-
+  resolveAppCompleteUrlFromDashboardUrl: (dashboardUrl: string, appUrl: string, appId: string) => {
     const deepSubPath = dashboardUrl.replace(
       ExtensionsPaths.resolveViewManifestExtension(encodeURIComponent(appId)),
       "",

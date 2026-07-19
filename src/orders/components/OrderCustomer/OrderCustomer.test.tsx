@@ -8,14 +8,10 @@ import { MemoryRouter } from "react-router-dom";
 import OrderCustomer from "./OrderCustomer";
 
 // Mocks
-jest.mock("@dashboard/components/AddressFormatter", () => ({
-  __esModule: true,
-  default: () => <div>AddressFormatter</div>,
+jest.mock("@dashboard/components/ReadonlyAddress/ReadonlyAddress", () => ({
+  ReadonlyAddress: () => <div>ReadonlyAddress</div>,
 }));
 jest.mock("@dashboard/auth/hooks/useUserPermissions");
-jest.mock("./CustomerEditForm", () => ({
-  CustomerEditForm: () => <div data-test-id="customer-edit-form">CustomerEditForm</div>,
-}));
 jest.mock("./PickupAnnotation", () => ({
   PickupAnnotation: () => <div>PickupAnnotation</div>,
 }));
@@ -45,7 +41,7 @@ describe("OrderCustomer", () => {
     errors: [],
     canEditAddresses: true,
     canEditCustomer: true,
-    onCustomerEdit: jest.fn(),
+    onCustomerChangeClick: jest.fn(),
     onProfileView: jest.fn(),
     onBillingAddressEdit: jest.fn(),
     onShippingAddressEdit: jest.fn(),
@@ -70,6 +66,7 @@ describe("OrderCustomer", () => {
     );
 
     expect(screen.getByText("Customer details")).toBeInTheDocument();
+    expect(screen.getByText("Change customer")).toBeInTheDocument();
     expect(screen.getByText("Customer")).toBeInTheDocument();
     expect(screen.getByText("Shipping address")).toBeInTheDocument();
     expect(screen.getByText("Billing address")).toBeInTheDocument();
@@ -77,20 +74,20 @@ describe("OrderCustomer", () => {
     expect(screen.getByText("customer@example.com")).toBeInTheDocument();
   });
 
-  it("toggles edit mode", () => {
+  it("opens change customer dialog when button is clicked", () => {
+    const onCustomerChangeClick = jest.fn();
+
     render(
       <Wrapper>
         <MemoryRouter>
-          <OrderCustomer {...defaultProps} />
+          <OrderCustomer {...defaultProps} onCustomerChangeClick={onCustomerChangeClick} />
         </MemoryRouter>
       </Wrapper>,
     );
 
-    const editButton = screen.getByTestId("edit-customer");
+    fireEvent.click(screen.getByTestId("change-customer"));
 
-    fireEvent.click(editButton);
-
-    expect(screen.getByTestId("customer-edit-form")).toBeInTheDocument();
+    expect(onCustomerChangeClick).toHaveBeenCalled();
   });
 
   it("renders Not set when no customer", () => {
@@ -121,7 +118,7 @@ describe("OrderCustomer", () => {
       </Wrapper>,
     );
 
-    expect(screen.getAllByText("AddressFormatter")[0]).toBeInTheDocument();
+    expect(screen.getAllByText("ReadonlyAddress")[0]).toBeInTheDocument();
   });
 
   it("renders same as shipping address for billing when they match", () => {
@@ -151,21 +148,21 @@ describe("OrderCustomer", () => {
       </Wrapper>,
     );
 
-    expect(screen.getByTestId("edit-customer")).toBeInTheDocument();
+    expect(screen.getByTestId("change-customer")).toBeInTheDocument();
     expect(screen.getByTestId("edit-shipping-address")).toBeInTheDocument();
     expect(screen.getByTestId("edit-billing-address")).toBeInTheDocument();
   });
 
-  it("disables edit customer button if onCustomerEdit is not provided", () => {
+  it("disables change customer button if onCustomerChangeClick is not provided", () => {
     render(
       <Wrapper>
         <MemoryRouter>
-          <OrderCustomer {...defaultProps} onCustomerEdit={undefined} />
+          <OrderCustomer {...defaultProps} onCustomerChangeClick={undefined} />
         </MemoryRouter>
       </Wrapper>,
     );
 
-    expect(screen.getByTestId("edit-customer")).toBeDisabled();
+    expect(screen.getByTestId("change-customer")).toBeDisabled();
   });
 
   it("copies email to clipboard", () => {
@@ -210,7 +207,7 @@ describe("OrderCustomer", () => {
       expect(screen.getByText("View profile")).toBeInTheDocument();
     });
 
-    it("shows View orders link but hides View profile link when user has only MANAGE_ORDERS permission", () => {
+    it("shows View orders and View profile links when user has only MANAGE_ORDERS permission", () => {
       // Arrange
       (useUserPermissions as jest.Mock).mockReturnValue([{ code: PermissionEnum.MANAGE_ORDERS }]);
 
@@ -225,10 +222,27 @@ describe("OrderCustomer", () => {
 
       // Assert
       expect(screen.getByText("View orders")).toBeInTheDocument();
-      expect(screen.queryByText("View profile")).not.toBeInTheDocument();
+      expect(screen.getByText("View profile")).toBeInTheDocument();
     });
 
-    it("hides View profile link when user has no MANAGE_USERS permission", () => {
+    it("shows View profile link when user has only MANAGE_STAFF permission", () => {
+      // Arrange
+      (useUserPermissions as jest.Mock).mockReturnValue([{ code: PermissionEnum.MANAGE_STAFF }]);
+
+      // Act
+      render(
+        <Wrapper>
+          <MemoryRouter>
+            <OrderCustomer {...defaultProps} />
+          </MemoryRouter>
+        </Wrapper>,
+      );
+
+      // Assert
+      expect(screen.getByText("View profile")).toBeInTheDocument();
+    });
+
+    it("hides View profile link when user has none of MANAGE_USERS / MANAGE_ORDERS / MANAGE_STAFF", () => {
       // Arrange
       (useUserPermissions as jest.Mock).mockReturnValue([]);
 

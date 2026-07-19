@@ -17,21 +17,24 @@ import {
   getExtensionsItemsForOrderOverviewActions,
 } from "@dashboard/extensions/getExtensionsItems";
 import { useExtensions } from "@dashboard/extensions/hooks/useExtensions";
-import { OrderListQuery, RefreshLimitsQuery } from "@dashboard/graphql";
+import { type OrderListQuery, type RefreshLimitsQuery } from "@dashboard/graphql";
 import { sectionNames } from "@dashboard/intl";
 import { orderMessages } from "@dashboard/orders/messages";
 import { DevModeQuery } from "@dashboard/orders/queries";
-import { OrderListUrlQueryParams, OrderListUrlSortField, orderUrl } from "@dashboard/orders/urls";
 import {
-  PageListProps,
-  RelayToFlat,
-  SearchPageProps,
-  SortPage,
-  TabPageProps,
+  type OrderListUrlQueryParams,
+  type OrderListUrlSortField,
+  orderUrl,
+} from "@dashboard/orders/urls";
+import {
+  type PageListProps,
+  type RelayToFlat,
+  type SearchPageProps,
+  type SortPage,
+  type TabPageProps,
 } from "@dashboard/types";
 import { hasLimits, isLimitReached } from "@dashboard/utils/limits";
 import { Box, Button, Tooltip } from "@saleor/macaw-ui-next";
-import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 
@@ -111,10 +114,6 @@ const OrderListPage = ({
       >
         <Box __flex={1} display="flex" justifyContent="space-between" alignItems="center">
           <Box display="flex">
-            <Box marginX={3} display="flex" alignItems="center">
-              <ChevronRight />
-            </Box>
-
             <FilterPresetsSelect
               presetsChanged={hasPresetsChanged}
               onSelect={onTabChange}
@@ -220,6 +219,7 @@ const OrderListPage = ({
           type="expression-filter"
           initialSearch={initialSearch}
           onSearchChange={onSearchChange}
+          showSearchTooltip
           searchPlaceholder={intl.formatMessage({
             id: "wTHjt3",
             defaultMessage: "Search Orders...",

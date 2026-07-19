@@ -1,5 +1,6 @@
 import { BasicAttributeRow } from "@dashboard/components/Attributes/BasicAttributeRow";
 import {
+  getAttributeRowLabelProps,
   getErrorMessage,
   getSingleReferenceDisplayValue,
 } from "@dashboard/components/Attributes/utils";
@@ -9,7 +10,7 @@ import { Box, Button, Text } from "@saleor/macaw-ui-next";
 import { Pencil, Plus } from "lucide-react";
 import { useIntl } from "react-intl";
 
-import { AttributeRowProps } from "./types";
+import { type AttributeRowProps } from "./types";
 
 interface SingleReferenceFieldProps {
   attribute: AttributeRowProps["attribute"];
@@ -32,7 +33,7 @@ export const SingleReferenceField = ({
   const selected = getSingleReferenceDisplayValue(attribute);
 
   return (
-    <BasicAttributeRow label={attribute.label}>
+    <BasicAttributeRow label={attribute.label} {...getAttributeRowLabelProps(attribute)}>
       <Box display="flex" flexWrap="wrap" gap={2} alignItems="center">
         {selected ? (
           <>

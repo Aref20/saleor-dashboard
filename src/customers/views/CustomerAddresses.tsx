@@ -1,5 +1,4 @@
 // @ts-strict-ignore
-import ActionDialog from "@dashboard/components/ActionDialog";
 import { WindowTitle } from "@dashboard/components/WindowTitle";
 import {
   useCreateCustomerAddressMutation,
@@ -9,19 +8,19 @@ import {
   useUpdateCustomerAddressMutation,
 } from "@dashboard/graphql";
 import useNavigator from "@dashboard/hooks/useNavigator";
-import useNotifier from "@dashboard/hooks/useNotifier";
+import { useNotifier } from "@dashboard/hooks/useNotifier";
 import useShop from "@dashboard/hooks/useShop";
-import { commonMessages } from "@dashboard/intl";
+import commonErrorMessages from "@dashboard/utils/errors/common";
 import createDialogActionHandlers from "@dashboard/utils/handlers/dialogActionHandlers";
-import { Box } from "@saleor/macaw-ui-next";
-import { FormattedMessage, useIntl } from "react-intl";
+import { useIntl } from "react-intl";
 
-import CustomerAddressDialog from "../components/CustomerAddressDialog";
+import { CustomerAddressDeleteDialog } from "../components/CustomerAddressDeleteDialog/CustomerAddressDeleteDialog";
+import { CustomerAddressDialog } from "../components/CustomerAddressDialog/CustomerAddressDialog";
 import CustomerAddressListPage from "../components/CustomerAddressListPage";
 import {
   customerAddressesUrl,
-  CustomerAddressesUrlDialog,
-  CustomerAddressesUrlQueryParams,
+  type CustomerAddressesUrlDialog,
+  type CustomerAddressesUrlQueryParams,
 } from "../urls";
 
 interface CustomerAddressesProps {
@@ -46,27 +45,42 @@ const CustomerAddresses = ({ id, params }: CustomerAddressesProps) => {
         closeModal();
         notify({
           status: "success",
-          text: intl.formatMessage(commonMessages.savedChanges),
+          text: intl.formatMessage({ id: "bIAY+o", defaultMessage: "Address updated" }),
         });
       }
     },
   });
 
+  // The address dialog already surfaces backend validation errors inline (the
+  // `AccountErrorFragment` list is forwarded to `AddressEdit`, which renders
+  // them as `helperText` under each affected field). We opt out of the global
+  // "one error toast per nested mutation error" behavior in `makeMutation.ts`
+  // so users don't see redundant "This field is required" toasts on top of
+  // the highlighted fields.
   const [createCustomerAddress, createCustomerAddressOpts] = useCreateCustomerAddressMutation({
+    disableErrorHandling: true,
     onCompleted: data => {
       if (data.addressCreate.errors.length === 0) {
         closeModal();
+        notify({
+          status: "success",
+          text: intl.formatMessage({
+            id: "sWvBZa",
+            defaultMessage: "Address created",
+          }),
+        });
       }
     },
   });
 
   const [updateCustomerAddress, updateCustomerAddressOpts] = useUpdateCustomerAddressMutation({
+    disableErrorHandling: true,
     onCompleted: data => {
       if (data.addressUpdate.errors.length === 0) {
         closeModal();
         notify({
           status: "success",
-          text: intl.formatMessage(commonMessages.savedChanges),
+          text: intl.formatMessage({ id: "bIAY+o", defaultMessage: "Address updated" }),
         });
       }
     },
@@ -74,13 +88,26 @@ const CustomerAddresses = ({ id, params }: CustomerAddressesProps) => {
 
   const [removeCustomerAddress, removeCustomerAddressOpts] = useRemoveCustomerAddressMutation({
     onCompleted: data => {
-      if (data.addressDelete.errors.length === 0) {
+      const errors = data.addressDelete.errors;
+
+      if (errors.length === 0) {
         closeModal();
         notify({
           status: "success",
-          text: intl.formatMessage(commonMessages.savedChanges),
+          text: intl.formatMessage({
+            id: "C7n+ew",
+            defaultMessage: "Address deleted",
+            description: "address removed from a customer's address book, success toast",
+          }),
         });
+
+        return;
       }
+
+      notify({
+        status: "error",
+        text: intl.formatMessage(commonErrorMessages.unknownError),
+      });
     },
   });
 
@@ -117,7 +144,6 @@ const CustomerAddresses = ({ id, params }: CustomerAddressesProps) => {
         }
       />
       <CustomerAddressDialog
-        address={undefined}
         confirmButtonState={createCustomerAddressOpts.status}
         countries={countryChoices}
         errors={createCustomerAddressOpts?.data?.addressCreate.errors || []}
@@ -150,14 +176,7 @@ const CustomerAddresses = ({ id, params }: CustomerAddressesProps) => {
           })
         }
       />
-      <ActionDialog
-        open={params.action === "remove"}
-        variant="delete"
-        title={intl.formatMessage({
-          id: "qLOBff",
-          defaultMessage: "Delete Address",
-          description: "dialog header",
-        })}
+      <CustomerAddressDeleteDialog
         confirmButtonState={removeCustomerAddressOpts.status}
         onClose={closeModal}
         onConfirm={() =>
@@ -167,14 +186,8 @@ const CustomerAddresses = ({ id, params }: CustomerAddressesProps) => {
             },
           })
         }
-      >
-        <Box data-test-id="delete-address-dialog-content">
-          <FormattedMessage
-            id="/kWzY1"
-            defaultMessage="Are you sure you want to delete this address from users address book?"
-          />
-        </Box>
-      </ActionDialog>
+        open={params.action === "remove"}
+      />
     </>
   );
 };

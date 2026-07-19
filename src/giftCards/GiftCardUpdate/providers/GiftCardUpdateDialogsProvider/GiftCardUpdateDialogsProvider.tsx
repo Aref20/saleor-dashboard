@@ -1,14 +1,17 @@
 // @ts-strict-ignore
-import GiftCardUpdatePageDeleteDialog from "@dashboard/giftCards/components/GiftCardDeleteDialog/GiftCardUpdatePageDeleteDialog";
+import { GiftCardUpdatePageDeleteDialog } from "@dashboard/giftCards/components/GiftCardDeleteDialog/GiftCardUpdatePageDeleteDialog";
 import { giftCardsListPath, giftCardUrl } from "@dashboard/giftCards/urls";
 import useNavigator from "@dashboard/hooks/useNavigator";
 import createDialogActionHandlers from "@dashboard/utils/handlers/dialogActionHandlers";
+import type * as React from "react";
 import { createContext } from "react";
-import * as React from "react";
 
-import GiftCardResendCodeDialog from "../../GiftCardResendCodeDialog";
-import GiftCardUpdateBalanceDialog from "../../GiftCardUpdateBalanceDialog";
-import { GiftCardUpdatePageActionParamsEnum, GiftCardUpdatePageUrlQueryParams } from "../../types";
+import { GiftCardResendCodeDialog } from "../../GiftCardResendCodeDialog/GiftCardResendCodeDialog";
+import { GiftCardUpdateBalanceDialog } from "../../GiftCardUpdateBalanceDialog/GiftCardUpdateBalanceDialog";
+import {
+  GiftCardUpdatePageActionParamsEnum,
+  type GiftCardUpdatePageUrlQueryParams,
+} from "../../types";
 import useGiftCardDetails from "../GiftCardDetailsProvider/hooks/useGiftCardDetails";
 
 interface GiftCardUpdateDialogsProviderProps {

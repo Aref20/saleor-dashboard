@@ -1,10 +1,9 @@
 // @ts-strict-ignore
 import {
-  ChannelVoucherData,
+  type ChannelVoucherData,
   createChannelsDataWithDiscountPrice,
   createSortedChannelsDataFromVoucher,
 } from "@dashboard/channels/utils";
-import ActionDialog from "@dashboard/components/ActionDialog";
 import useAppChannel from "@dashboard/components/AppLayout/AppChannelContext";
 import AssignCategoriesDialog from "@dashboard/components/AssignCategoryDialog";
 import AssignCollectionDialog from "@dashboard/components/AssignCollectionDialog";
@@ -14,15 +13,17 @@ import ChannelsAvailabilityDialog from "@dashboard/components/ChannelsAvailabili
 import { WindowTitle } from "@dashboard/components/WindowTitle";
 import { DEFAULT_INITIAL_SEARCH_DATA, PAGINATE_BY } from "@dashboard/config";
 import DiscountCountrySelectDialog from "@dashboard/discounts/components/DiscountCountrySelectDialog";
+import { VoucherCatalogueUnassignDialog } from "@dashboard/discounts/components/VoucherCatalogueUnassignDialog/VoucherCatalogueUnassignDialog";
+import { VoucherDeleteDialog } from "@dashboard/discounts/components/VoucherDeleteDialog/VoucherDeleteDialog";
 import VoucherDetailsPage, {
   VoucherDetailsPageTab,
-  VoucherTabItemsCount,
+  type VoucherTabItemsCount,
 } from "@dashboard/discounts/components/VoucherDetailsPage";
 import {
   voucherListUrl,
   voucherUrl,
-  VoucherUrlDialog,
-  VoucherUrlQueryParams,
+  type VoucherUrlDialog,
+  type VoucherUrlQueryParams,
 } from "@dashboard/discounts/urls";
 import {
   getFilteredCategories,
@@ -30,7 +31,11 @@ import {
   getFilteredProducts,
   getFilteredProductVariants,
 } from "@dashboard/discounts/utils";
+import { useRegisterEntityRefresh } from "@dashboard/extensions/entity-refresh";
 import {
+  type CategoryFilterInput,
+  type CollectionFilterInput,
+  type ProductWhereInput,
   useUpdateMetadataMutation,
   useUpdatePrivateMetadataMutation,
   useVoucherCataloguesAddMutation,
@@ -39,7 +44,7 @@ import {
   useVoucherDeleteMutation,
   useVoucherDetailsQuery,
   useVoucherUpdateMutation,
-  VoucherDetailsQueryVariables,
+  type VoucherDetailsQueryVariables,
 } from "@dashboard/graphql";
 import useBulkActions from "@dashboard/hooks/useBulkActions";
 import useChannels from "@dashboard/hooks/useChannels";
@@ -47,10 +52,10 @@ import useLocalPaginator, {
   useSectionLocalPaginationState,
 } from "@dashboard/hooks/useLocalPaginator";
 import useNavigator from "@dashboard/hooks/useNavigator";
-import useNotifier from "@dashboard/hooks/useNotifier";
+import { useNotifier } from "@dashboard/hooks/useNotifier";
 import { PaginatorContext } from "@dashboard/hooks/usePaginator";
 import useShop from "@dashboard/hooks/useShop";
-import { commonMessages, sectionNames } from "@dashboard/intl";
+import { sectionNames } from "@dashboard/intl";
 import { useCategoryWithTotalProductsSearch } from "@dashboard/searches/useCategorySearch";
 import { useCollectionWithTotalProductsSearch } from "@dashboard/searches/useCollectionSearch";
 import useProductSearch from "@dashboard/searches/useProductSearch";
@@ -82,22 +87,65 @@ const VoucherDetails = ({ id, params }: VoucherDetailsProps) => {
     search: searchCategories,
     result: searchCategoriesOpts,
   } = useCategoryWithTotalProductsSearch({
-    variables: DEFAULT_INITIAL_SEARCH_DATA,
+    variables: {
+      after: DEFAULT_INITIAL_SEARCH_DATA.after,
+      first: DEFAULT_INITIAL_SEARCH_DATA.first,
+    },
   });
   const {
     loadMore: loadMoreCollections,
     search: searchCollections,
     result: searchCollectionsOpts,
   } = useCollectionWithTotalProductsSearch({
+    variables: {
+      after: DEFAULT_INITIAL_SEARCH_DATA.after,
+      first: DEFAULT_INITIAL_SEARCH_DATA.first,
+    },
+  });
+  const { loadMore: loadMoreProducts, result: searchProductsOpts } = useProductSearch({
     variables: DEFAULT_INITIAL_SEARCH_DATA,
   });
-  const {
-    loadMore: loadMoreProducts,
-    search: searchProducts,
-    result: searchProductsOpts,
-  } = useProductSearch({
-    variables: DEFAULT_INITIAL_SEARCH_DATA,
-  });
+
+  const handleProductFilterChange = (
+    filterVariables: ProductWhereInput,
+    channel: string | undefined,
+    query: string,
+  ) => {
+    searchProductsOpts.refetch({
+      ...DEFAULT_INITIAL_SEARCH_DATA,
+      where: filterVariables,
+      channel,
+      query,
+    });
+  };
+
+  const handleCategoryFilterChange = (filterVariables: CategoryFilterInput, query: string) => {
+    searchCategoriesOpts.refetch({
+      after: DEFAULT_INITIAL_SEARCH_DATA.after,
+      first: DEFAULT_INITIAL_SEARCH_DATA.first,
+      filter: {
+        ...filterVariables,
+        search: query,
+      },
+    });
+  };
+
+  const handleCollectionFilterChange = (
+    filterVariables: CollectionFilterInput,
+    channel: string | undefined,
+    query: string,
+  ) => {
+    searchCollectionsOpts.refetch({
+      after: DEFAULT_INITIAL_SEARCH_DATA.after,
+      first: DEFAULT_INITIAL_SEARCH_DATA.first,
+      filter: {
+        ...filterVariables,
+        search: query,
+      },
+      channel,
+    });
+  };
+
   const [updateMetadata] = useUpdateMetadataMutation({});
   const [updatePrivateMetadata] = useUpdatePrivateMetadataMutation({});
   const [activeTab, setActiveTab] = useState<VoucherDetailsPageTab>(
@@ -129,9 +177,13 @@ const VoucherDetails = ({ id, params }: VoucherDetailsProps) => {
       ...detailsQueryInclude,
     },
   });
+
+  useRegisterEntityRefresh(refetch);
+
   const {
     voucherCodes,
     voucherCodesLoading,
+    voucherCodesDeleteTransitionState,
     voucherCodesPagination,
     voucherCodesSettings,
     selectedVoucherCodesIds,
@@ -164,6 +216,7 @@ const VoucherDetails = ({ id, params }: VoucherDetailsProps) => {
     handleChannelsConfirm,
     handleChannelsModalClose,
     handleChannelsModalOpen,
+    hasChannelSelectionChanged,
     isChannelSelected,
     isChannelsModalOpen,
     setCurrentChannels,
@@ -181,7 +234,10 @@ const VoucherDetails = ({ id, params }: VoucherDetailsProps) => {
   const notifySaved = () =>
     notify({
       status: "success",
-      text: intl.formatMessage(commonMessages.savedChanges),
+      text: intl.formatMessage({
+        id: "uX+Vg7",
+        defaultMessage: "Voucher updated",
+      }),
     });
   const [voucherUpdate, voucherUpdateOpts] = useVoucherUpdateMutation({
     onCompleted: data => {
@@ -230,7 +286,9 @@ const VoucherDetails = ({ id, params }: VoucherDetailsProps) => {
       }
     },
   });
-  const canOpenBulkActionDialog = maybe(() => params.ids.length > 0);
+  const selectedUnassignIds = params.ids ?? [];
+  const selectedUnassignIdsCount = selectedUnassignIds.length;
+  const canOpenBulkActionDialog = selectedUnassignIdsCount > 0;
   const handleUpdate = createUpdateHandler(
     data?.voucher,
     voucherChannelsChoices,
@@ -293,6 +351,32 @@ const VoucherDetails = ({ id, params }: VoucherDetailsProps) => {
         },
       },
     });
+  const unassignCatalogueType =
+    params.action === "unassign-category"
+      ? "category"
+      : params.action === "unassign-collection"
+        ? "collection"
+        : params.action === "unassign-product"
+          ? "product"
+          : params.action === "unassign-variant"
+            ? "variant"
+            : null;
+  const handleUnassignConfirm = () => {
+    switch (unassignCatalogueType) {
+      case "category":
+        handleCategoriesUnassign(selectedUnassignIds);
+        break;
+      case "collection":
+        handleCollectionsUnassign(selectedUnassignIds);
+        break;
+      case "product":
+        handleProductsUnassign(selectedUnassignIds);
+        break;
+      case "variant":
+        handleVariantsUnassign(selectedUnassignIds);
+        break;
+    }
+  };
   const { pageInfo, ...paginationValues } = paginate(tabPageInfo, paginationState);
   const tabItemsCount: VoucherTabItemsCount = {
     categories: data?.voucher?.categoriesCount?.totalCount,
@@ -307,7 +391,6 @@ const VoucherDetails = ({ id, params }: VoucherDetailsProps) => {
       {!!allChannels?.length && (
         <ChannelsAvailabilityDialog
           isSelected={isChannelSelected}
-          disabled={false}
           channels={allChannels}
           onChange={channelsToggle}
           onClose={handleChannelsModalClose}
@@ -317,8 +400,9 @@ const VoucherDetails = ({ id, params }: VoucherDetailsProps) => {
             defaultMessage: "Manage Channel Availability",
           })}
           selected={channelListElements.length}
-          confirmButtonState="default"
+          hasSelectionChanged={hasChannelSelectionChanged}
           onConfirm={handleChannelsConfirm}
+          confirmButtonState="default"
           toggleAll={toggleAllChannels}
         />
       )}
@@ -329,6 +413,7 @@ const VoucherDetails = ({ id, params }: VoucherDetailsProps) => {
         voucherCodesPagination={voucherCodesPagination}
         voucherCodesLoading={voucherCodesLoading}
         voucherCodesSettings={voucherCodesSettings}
+        deleteVoucherCodesTransitionState={voucherCodesDeleteTransitionState}
         onDeleteVoucherCodes={handleDeleteVoucherCodes}
         onMultipleVoucherCodesGenerate={handleGenerateMultipleCodes}
         onCustomVoucherCodeGenerate={handleAddVoucherCode}
@@ -448,6 +533,7 @@ const VoucherDetails = ({ id, params }: VoucherDetailsProps) => {
         hasMore={searchCategoriesOpts.data?.search.pageInfo.hasNextPage}
         open={params.action === "assign-category"}
         onFetch={searchCategories}
+        onFilterChange={handleCategoryFilterChange}
         onFetchMore={loadMoreCategories}
         loading={searchCategoriesOpts.loading}
         onClose={closeModal}
@@ -471,6 +557,7 @@ const VoucherDetails = ({ id, params }: VoucherDetailsProps) => {
         open={params.action === "assign-collection"}
         onFetch={searchCollections}
         onFetchMore={loadMoreCollections}
+        onFilterChange={handleCollectionFilterChange}
         loading={searchCollectionsOpts.loading}
         onClose={closeModal}
         onSubmit={collections =>
@@ -507,7 +594,7 @@ const VoucherDetails = ({ id, params }: VoucherDetailsProps) => {
         confirmButtonState={voucherUpdateOpts.status}
         hasMore={searchProductsOpts.data?.search.pageInfo.hasNextPage}
         open={params.action === "assign-variant"}
-        onFetch={searchProducts}
+        onFilterChange={handleProductFilterChange}
         onFetchMore={loadMoreProducts}
         loading={searchProductsOpts.loading}
         onClose={closeModal}
@@ -538,7 +625,6 @@ const VoucherDetails = ({ id, params }: VoucherDetailsProps) => {
         confirmButtonState={voucherCataloguesAddOpts.status}
         hasMore={searchProductsOpts.data?.search.pageInfo.hasNextPage}
         open={params.action === "assign-product"}
-        onFetch={searchProducts}
         onFetchMore={loadMoreProducts}
         loading={searchProductsOpts.loading}
         onClose={closeModal}
@@ -555,144 +641,30 @@ const VoucherDetails = ({ id, params }: VoucherDetailsProps) => {
           })
         }
         products={getFilteredProducts(data, searchProductsOpts)}
+        excludedFilters={["channel"]}
+        onFilterChange={handleProductFilterChange}
       />
-      <ActionDialog
-        open={params.action === "unassign-category" && canOpenBulkActionDialog}
-        title={intl.formatMessage({
-          id: "LOSNq0",
-          defaultMessage: "Unassign Categories From Voucher",
-          description: "dialog header",
-        })}
-        confirmButtonState={voucherCataloguesRemoveOpts.status}
-        onClose={closeModal}
-        onConfirm={() => handleCategoriesUnassign(params.ids)}
-        confirmButtonLabel={intl.formatMessage({
-          id: "cNSLLO",
-          defaultMessage: "Unassign and save",
-          description: "button",
-        })}
-      >
-        {canOpenBulkActionDialog && (
-          <FormattedMessage
-            id="GiJm1v"
-            defaultMessage="{counter,plural,one{Are you sure you want to unassign this category?} other{Are you sure you want to unassign {displayQuantity} categories?}}"
-            description="dialog content"
-            values={{
-              counter: params.ids.length,
-              displayQuantity: <strong>{params.ids.length}</strong>,
-            }}
-          />
-        )}
-      </ActionDialog>
-      <ActionDialog
-        open={params.action === "unassign-collection" && canOpenBulkActionDialog}
-        title={intl.formatMessage({
-          id: "MmGlkp",
-          defaultMessage: "Unassign Collections From Voucher",
-          description: "dialog header",
-        })}
-        confirmButtonState={voucherCataloguesRemoveOpts.status}
-        onClose={closeModal}
-        onConfirm={() => handleCollectionsUnassign(params.ids)}
-        confirmButtonLabel={intl.formatMessage({
-          id: "cNSLLO",
-          defaultMessage: "Unassign and save",
-          description: "button",
-        })}
-      >
-        {canOpenBulkActionDialog && (
-          <FormattedMessage
-            id="UjoSZB"
-            defaultMessage="{counter,plural,one{Are you sure you want to unassign this collection?} other{Are you sure you want to unassign {displayQuantity} collections?}}"
-            description="dialog content"
-            values={{
-              counter: params.ids.length,
-              displayQuantity: <strong>{params.ids.length}</strong>,
-            }}
-          />
-        )}
-      </ActionDialog>
-      <ActionDialog
-        open={params.action === "unassign-product" && canOpenBulkActionDialog}
-        title={intl.formatMessage({
-          id: "cKCfSW",
-          defaultMessage: "Unassign Products From Voucher",
-          description: "dialog header",
-        })}
-        confirmButtonState={voucherCataloguesRemoveOpts.status}
-        onClose={closeModal}
-        onConfirm={() => handleProductsUnassign(params.ids)}
-        confirmButtonLabel={intl.formatMessage({
-          id: "cNSLLO",
-          defaultMessage: "Unassign and save",
-          description: "button",
-        })}
-      >
-        {canOpenBulkActionDialog && (
-          <FormattedMessage
-            id="AHK0K9"
-            defaultMessage="{counter,plural,one{Are you sure you want to unassign this product?} other{Are you sure you want to unassign {displayQuantity} products?}}"
-            description="dialog content"
-            values={{
-              counter: params.ids.length,
-              displayQuantity: <strong>{params.ids.length}</strong>,
-            }}
-          />
-        )}
-      </ActionDialog>
-      <ActionDialog
-        open={params.action === "unassign-variant" && canOpenBulkActionDialog}
-        title={intl.formatMessage({
-          id: "F62RkR",
-          defaultMessage: "Unassign Variants From Voucher",
-          description: "dialog header",
-        })}
-        confirmButtonState={voucherCataloguesRemoveOpts.status}
-        onClose={closeModal}
-        onConfirm={() => handleVariantsUnassign(params.ids)}
-        confirmButtonLabel={intl.formatMessage({
-          id: "cNSLLO",
-          defaultMessage: "Unassign and save",
-          description: "button",
-        })}
-      >
-        {canOpenBulkActionDialog && (
-          <FormattedMessage
-            id="iWyoZn"
-            defaultMessage="{counter,plural,one{Are you sure you want to unassign this variant?} other{Are you sure you want to unassign {displayQuantity} variants?}}"
-            description="dialog content"
-            values={{
-              counter: params.ids.length,
-              displayQuantity: <strong>{params.ids.length}</strong>,
-            }}
-          />
-        )}
-      </ActionDialog>
-      <ActionDialog
-        open={params.action === "remove"}
-        title={intl.formatMessage({
-          id: "Hgz44z",
-          defaultMessage: "Delete Voucher",
-          description: "dialog header",
-        })}
+      {unassignCatalogueType !== null && (
+        <VoucherCatalogueUnassignDialog
+          catalogueType={unassignCatalogueType}
+          confirmButtonState={voucherCataloguesRemoveOpts.status}
+          count={selectedUnassignIdsCount}
+          onClose={closeModal}
+          onConfirm={handleUnassignConfirm}
+          open={canOpenBulkActionDialog}
+        />
+      )}
+      <VoucherDeleteDialog
         confirmButtonState={voucherDeleteOpts.status}
         onClose={closeModal}
-        variant="delete"
         onConfirm={() =>
           voucherDelete({
             variables: { id },
           })
         }
-      >
-        <FormattedMessage
-          id="NEJo1I"
-          defaultMessage="Are you sure you want to delete {voucherCode}?"
-          description="dialog content"
-          values={{
-            voucherCode: <strong>{maybe(() => data.voucher.name, "...")}</strong>,
-          }}
-        />
-      </ActionDialog>
+        open={params.action === "remove"}
+        voucherCode={<strong>{maybe(() => data.voucher.name, "...")}</strong>}
+      />
     </PaginatorContext.Provider>
   );
 };

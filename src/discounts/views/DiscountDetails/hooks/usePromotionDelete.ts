@@ -1,7 +1,7 @@
 import { discountListUrl } from "@dashboard/discounts/discountsUrls";
 import { usePromotionDeleteMutation } from "@dashboard/graphql";
 import useNavigator from "@dashboard/hooks/useNavigator";
-import useNotifier from "@dashboard/hooks/useNotifier";
+import { useNotifier } from "@dashboard/hooks/useNotifier";
 import { useIntl } from "react-intl";
 
 export const usePromotionDelete = () => {
@@ -14,8 +14,8 @@ export const usePromotionDelete = () => {
         notify({
           status: "success",
           text: intl.formatMessage({
-            id: "4LRapg",
-            defaultMessage: "Discount removed",
+            id: "p2EAP0",
+            defaultMessage: "Promotion removed",
           }),
         });
         navigate(discountListUrl());

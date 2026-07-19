@@ -1,8 +1,8 @@
 import { OrderEventsEnum } from "@dashboard/graphql";
 import { RefundedIcon } from "@dashboard/icons/RefundedIcon";
 import { ReturnedIcon } from "@dashboard/icons/ReturnedIcon";
-import { getStatusColor, PillStatusType } from "@dashboard/misc";
-import { Accordion, Box, sprinkles, useTheme, vars } from "@saleor/macaw-ui-next";
+import { getStatusColor, type PillStatusType } from "@dashboard/misc";
+import { Accordion, Box, sprinkles, Text, Tooltip, useTheme, vars } from "@saleor/macaw-ui-next";
 import {
   AlertTriangleIcon,
   BanIcon,
@@ -17,7 +17,7 @@ import {
   FileIcon,
   FileTextIcon,
   InfoIcon,
-  LucideIcon,
+  type LucideIcon,
   MailIcon,
   MapPinIcon,
   PackageIcon,
@@ -32,8 +32,8 @@ import {
 import * as React from "react";
 
 import styles from "./TimelineEvent.module.css";
-import { TimelineEventHeader, TitleElement } from "./TimelineEventHeader";
-import { Actor } from "./types";
+import { TimelineEventHeader, type TitleElement } from "./TimelineEventHeader";
+import { type Actor } from "./types";
 import { safeStringify } from "./utils";
 
 // Custom icon type that includes both Lucide icons and custom icons
@@ -137,7 +137,7 @@ const eventIconMap: Partial<Record<OrderEventsEnum, IconComponent>> = {
   [OrderEventsEnum.OTHER]: CircleIcon,
 };
 
-export interface TimelineEventProps {
+interface TimelineEventProps {
   children?: React.ReactNode;
   date: string | React.ReactNode;
   title?: React.ReactNode;
@@ -211,13 +211,21 @@ export const TimelineEvent = (props: TimelineEventProps) => {
   }, [eventData]);
 
   const infoIcon = eventDataString ? (
-    <span
-      className={styles.infoIcon}
-      title={eventDataString}
-      style={{ cursor: "pointer", display: "inline-flex", alignItems: "center" }}
-    >
-      <InfoIcon size={16} color={ICON_COLOR} />
-    </span>
+    <Tooltip>
+      <Tooltip.Trigger>
+        <Box as="span" className={styles.infoIcon} display="inline-flex" alignItems="center">
+          <InfoIcon size={16} color={ICON_COLOR} />
+        </Box>
+      </Tooltip.Trigger>
+      <Tooltip.Content side="bottom">
+        <Tooltip.Arrow />
+        <Box __maxWidth="400px" __maxHeight="300px" overflowY="auto" __whiteSpace="pre-wrap">
+          <Text size={2} fontFamily="Geist Mono" wordBreak="break-all">
+            {eventDataString}
+          </Text>
+        </Box>
+      </Tooltip.Content>
+    </Tooltip>
   ) : null;
 
   return (

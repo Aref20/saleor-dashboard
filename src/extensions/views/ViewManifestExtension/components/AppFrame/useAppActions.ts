@@ -1,5 +1,4 @@
-import useNotifier from "@dashboard/hooks/useNotifier";
-import { Actions, DispatchResponseEvent } from "@saleor/app-sdk/app-bridge";
+import { type Actions, type DispatchResponseEvent } from "@saleor/app-sdk/app-bridge";
 import { captureMessage } from "@sentry/react";
 import { useEffect, useState } from "react";
 
@@ -19,8 +18,6 @@ export const useAppActions = (
     dashboard: string;
   },
 ) => {
-  const notifier = useNotifier();
-
   const postToExtension = usePostToExtension(frameEl, appOrigin);
   const { handle: handleNotification } = AppActionsHandler.useHandleNotificationAction();
   const { handle: handleUpdateRouting } = AppActionsHandler.useHandleUpdateRoutingAction(appId);
@@ -33,6 +30,9 @@ export const useAppActions = (
   );
   const { handle: handlePermissionRequest } = AppActionsHandler.useHandlePermissionRequest(appId);
   const { handle: handleAppFormUpdate } = AppActionsHandler.useHandleAppFormUpdate();
+  const { handle: handlePopupClose } = AppActionsHandler.useHandlePopupCloseAction();
+  const { handle: handleWidgetResize } = AppActionsHandler.useHandleWidgetResizeAction(frameEl);
+  const { handle: handleRefreshEntity } = AppActionsHandler.useHandleRefreshEntityAction();
   /**
    * Store if app has performed a handshake with Dashboard, to avoid sending events before that
    */
@@ -64,9 +64,17 @@ export const useAppActions = (
       case "formPayloadUpdate": {
         return handleAppFormUpdate(action);
       }
+      case "popupClose": {
+        return handlePopupClose(action);
+      }
+      case "widgetResize": {
+        return handleWidgetResize(action);
+      }
+      case "refreshEntity": {
+        return handleRefreshEntity(action);
+      }
       default: {
-        // @ts-expect-error this is for runtime checking
-        const actionType = action?.type as string | undefined;
+        const actionType = (action as unknown as { type?: string })?.type;
 
         captureMessage("Unknown action type requested by the App", scope => {
           scope.setLevel("warning");
@@ -82,25 +90,28 @@ export const useAppActions = (
         console.warn(
           `${actionType} action is invalid. Check docs: https://docs.saleor.io/developer/extending/apps/developing-apps/app-sdk/app-bridge#actions`,
         );
-        console.warn(`Dashboard received action from app:`, action);
-
-        notifier({
-          title: "Invalid app event",
-          status: "error",
-          text: `App has sent invalid event type "${actionType}". Contact app developer.`,
-        });
+        console.warn(`Dashboard received action from app:`, { action, appId });
       }
     }
   };
 
   useEffect(() => {
     const handler = (event: MessageEvent<Actions>) => {
-      if (event.origin === appOrigin) {
-        const response = handleAction(event.data);
+      if (event.origin !== appOrigin) {
+        return;
+      }
 
-        if (response) {
-          postToExtension(response);
-        }
+      // Ignore messages that don't look like app-bridge actions
+      // (e.g., from browser extensions like React DevTools).
+      // Valid app-bridge actions always have `type` and `payload.actionId`.
+      if (!event.data?.type || !event.data?.payload?.actionId) {
+        return;
+      }
+
+      const response = handleAction(event.data);
+
+      if (response) {
+        postToExtension(response);
       }
     };
 

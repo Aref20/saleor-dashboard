@@ -1,29 +1,30 @@
 import "@glideapps/glide-data-grid/dist/index.css";
 
 import { useRowAnchorHandler } from "@dashboard/components/Datagrid/hooks/useRowAnchorHandler";
-import { NavigatorOpts } from "@dashboard/hooks/useNavigator";
+import { type NavigatorOpts } from "@dashboard/hooks/useNavigator";
 import { getCellAction } from "@dashboard/products/components/ProductListDatagrid/datagrid";
 import DataEditor, {
-  CellClickedEventArgs,
-  DataEditorProps,
-  DataEditorRef,
-  DrawHeaderCallback,
-  EditableGridCell,
-  GridCell,
-  GridColumn,
-  GridSelection,
-  HeaderClickedEventArgs,
-  Item,
-  Theme,
+  type CellClickedEventArgs,
+  type DataEditorProps,
+  type DataEditorRef,
+  type DrawHeaderCallback,
+  type EditableGridCell,
+  getMiddleCenterBias,
+  type GridCell,
+  type GridColumn,
+  type GridSelection,
+  type HeaderClickedEventArgs,
+  type Item,
+  type Theme,
 } from "@glideapps/glide-data-grid";
-import { GetRowThemeCallback } from "@glideapps/glide-data-grid/dist/ts/data-grid/data-grid-render";
+import { type GetRowThemeCallback } from "@glideapps/glide-data-grid/dist/ts/data-grid/data-grid-render";
 import { Box, Text, useTheme } from "@saleor/macaw-ui-next";
 import clsx from "clsx";
 import range from "lodash/range";
 import {
-  MutableRefObject,
-  ReactElement,
-  ReactNode,
+  type MutableRefObject,
+  type ReactElement,
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -32,15 +33,19 @@ import {
 } from "react";
 
 import { DashboardCard } from "../Card";
-import { CardMenuItem } from "../CardMenu";
+import { type CardMenuItem } from "../CardMenu";
 import { SaleorThrobber } from "../Throbber";
 import { FullScreenContainer } from "./components/FullScreenContainer";
 import { PreventHistoryBack } from "./components/PreventHistoryBack";
 import { RowActions } from "./components/RowActions";
 import { TooltipContainer } from "./components/TooltipContainer";
+import { DEFAULT_ROW_MARKER_WIDTH } from "./const";
 import { useCustomCellRenderers } from "./customCells/useCustomCellRenderers";
 import { headerIcons } from "./headerIcons";
-import useDatagridChange, { DatagridChange, OnDatagridChange } from "./hooks/useDatagridChange";
+import useDatagridChange, {
+  type DatagridChange,
+  type OnDatagridChange,
+} from "./hooks/useDatagridChange";
 import { useFullScreenMode } from "./hooks/useFullScreenMode";
 import { usePortalClasses } from "./hooks/usePortalClasses";
 import { useRowAnchor } from "./hooks/useRowAnchor";
@@ -53,7 +58,7 @@ import useStyles, {
   useDatagridTheme,
   useFullScreenStyles,
 } from "./styles";
-import { AvailableColumn } from "./types";
+import { type AvailableColumn } from "./types";
 import { preventRowClickOnSelectionCheckbox } from "./utils";
 
 export interface GetCellContentOpts {
@@ -91,11 +96,16 @@ interface DatagridProps {
   renderRowActions?: (index: number) => ReactElement;
   rowActionBarWidth?: number;
   onRowClick?: (item: Item) => void;
+  /** Fired when a cell is activated via keyboard (Enter/Space) or double-click.
+   *  Glide's `onCellActivated` covers the keyboard equivalent of `onCellClicked`.
+   *  Use this together with `onRowClick` to give clickable cells keyboard parity. */
+  onCellActivated?: (item: Item) => void;
   onColumnMoved?: (startIndex: number, endIndex: number) => void;
   onColumnResize?: (column: GridColumn, newSize: number) => void;
   onRowSelectionChange?: (rowsId: number[], clearSelection: () => void) => void;
   readonly?: boolean;
   hasRowHover?: boolean;
+  highlightedRow?: number;
   rowMarkers?: DataEditorProps["rowMarkers"];
   freezeColumns?: DataEditorProps["freezeColumns"];
   verticalBorder?: DataEditorProps["verticalBorder"];
@@ -110,9 +120,15 @@ interface DatagridProps {
   navigatorOpts?: NavigatorOpts;
   showTopBorder?: boolean;
   themeOverride?: Partial<Theme>;
+  controlledSelection?: GridSelection;
+  onControlledSelectionChange?: (selection: GridSelection | undefined) => void;
+  getRowThemeOverride?: GetRowThemeCallback;
+  rowMarkerWidth?: number;
+  rowMarkerTheme?: Partial<Theme>;
+  smoothScrollX?: boolean;
 }
 
-const Datagrid = ({
+export const Datagrid = ({
   availableColumns,
   emptyText,
   getCellContent,
@@ -126,6 +142,7 @@ const Datagrid = ({
   renderRowActions,
   rowActionBarWidth = defaultRowActionBarWidth,
   onRowClick,
+  onCellActivated,
   getColumnTooltipContent,
   readonly = false,
   rowMarkers = "checkbox",
@@ -138,6 +155,7 @@ const Datagrid = ({
   loading,
   rowAnchor,
   hasRowHover = false,
+  highlightedRow,
   onRowSelectionChange,
   actionButtonPosition = "left",
   recentlyAddedColumn,
@@ -147,6 +165,12 @@ const Datagrid = ({
   navigatorOpts,
   showTopBorder = true,
   themeOverride,
+  controlledSelection,
+  onControlledSelectionChange,
+  getRowThemeOverride: getRowThemeOverrideProp,
+  rowMarkerWidth,
+  rowMarkerTheme: rowMarkerThemeOverride,
+  smoothScrollX = true,
   ...datagridProps
 }: DatagridProps): ReactElement => {
   const classes = useStyles({ actionButtonPosition });
@@ -156,11 +180,16 @@ const Datagrid = ({
     () => ({ ...datagridTheme, ...themeOverride }),
     [datagridTheme, themeOverride],
   );
+  // rowMarkerTheme can override specific colors for the row marker column if needed
+  // Currently using the same as the main theme for consistency
   const rowMarkerTheme = useMemo(
     () => ({
-      accentColor: themeValues.colors.text.default1,
+      accentColor: themeValues.colors.background.accent1,
+      accentFg: themeValues.colors.background.default1,
+      accentLight: themeValues.colors.background.default2,
+      ...rowMarkerThemeOverride,
     }),
-    [themeValues],
+    [themeValues, rowMarkerThemeOverride],
   );
   const editor = useRef<DataEditorRef | null>(null);
   const customRenderers = useCustomCellRenderers();
@@ -168,7 +197,21 @@ const Datagrid = ({
   const fullScreenClasses = useFullScreenStyles(classes);
   const { isOpen, isAnimationOpenFinished, toggle } = useFullScreenMode();
   const { clearTooltip, tooltip, setTooltip } = useTooltipContainer();
-  const [selection, setSelection] = useState<GridSelection>();
+  const [uncontrolledSelection, setUncontrolledSelection] = useState<GridSelection>();
+  const isSelectionControlled = typeof onControlledSelectionChange === "function";
+  const selection = isSelectionControlled ? controlledSelection : uncontrolledSelection;
+  const setSelectionState = useCallback(
+    (newSelection: GridSelection | undefined) => {
+      if (isSelectionControlled) {
+        onControlledSelectionChange?.(newSelection);
+
+        return;
+      }
+
+      setUncontrolledSelection(newSelection);
+    },
+    [isSelectionControlled, onControlledSelectionChange],
+  );
   const [areCellsDirty, setCellsDirty] = useState(true);
 
   const { rowAnchorRef, setRowAnchorRef, setAnchorPosition } = useRowAnchor({
@@ -188,10 +231,10 @@ const Datagrid = ({
     if (onRowSelectionChange && selection) {
       // Second parameter is callback to clear selection from parent component
       onRowSelectionChange(Array.from(selection.rows), () => {
-        setSelection(undefined);
+        setSelectionState(undefined);
       });
     }
-  }, [onRowSelectionChange, selection]);
+  }, [onRowSelectionChange, selection, setSelectionState]);
   useEffect(() => {
     if (recentlyAddedColumn && editor.current) {
       const columnIndex = availableColumns.findIndex(column => column.id === recentlyAddedColumn);
@@ -322,34 +365,50 @@ const Datagrid = ({
   const handleGridSelectionChange = (gridSelection: GridSelection) => {
     // In readonly we not allow selecting cells, but we allow selcting column
     if (readonly && !gridSelection.current) {
-      setSelection(gridSelection);
+      setSelectionState(gridSelection);
     }
 
     if (!readonly) {
-      setSelection(gridSelection);
+      setSelectionState(gridSelection);
     }
   };
   const handleGetThemeOverride = useCallback<GetRowThemeCallback>(
     (row: number) => {
-      if (row !== hoverRow) {
+      const customOverride = getRowThemeOverrideProp?.(row);
+      const isActiveRow = highlightedRow !== undefined && row === highlightedRow;
+      const isHoverRow = row === hoverRow;
+
+      if (!customOverride && !isActiveRow && !isHoverRow) {
         return undefined;
       }
 
-      const overrideTheme: Partial<Theme> = {
-        /*
-          Grid-specific colors. Transparency matters when we highlight entire row.
-        */
-        bgCell: theme === "defaultLight" ? "hsla(220, 18%, 97%, 1)" : "hsla(211, 32%, 19%, 1)",
-        bgCellMedium: themeValues.colors.background.default1Hovered,
-      };
+      let stateOverride: Partial<Theme> = {};
 
-      if (readonly) {
-        overrideTheme.accentLight = themeValues.colors.background.default1;
+      if (isActiveRow) {
+        stateOverride = {
+          bgCell: themeValues.colors.background.default2,
+          bgCellMedium: themeValues.colors.background.default2,
+        };
+      } else if (isHoverRow) {
+        stateOverride = {
+          /*
+            Grid-specific colors. Transparency matters when we highlight entire row.
+          */
+          bgCell: theme === "defaultLight" ? "hsla(220, 18%, 97%, 1)" : "hsla(211, 32%, 19%, 1)",
+          bgCellMedium: themeValues.colors.background.default1Hovered,
+        };
+
+        if (readonly) {
+          stateOverride.accentLight = themeValues.colors.background.default1;
+        }
       }
 
-      return overrideTheme;
+      return {
+        ...customOverride,
+        ...stateOverride,
+      };
     },
-    [hoverRow, readonly, themeValues],
+    [getRowThemeOverrideProp, highlightedRow, hoverRow, readonly, theme, themeValues],
   );
   const handleHeaderClicked = useCallback(
     (colIndex: number, event: HeaderClickedEventArgs) => {
@@ -367,28 +426,70 @@ const Datagrid = ({
     },
     [getColumnTooltipContent, onHeaderClicked, setTooltip],
   );
-  const drawHeader: DrawHeaderCallback = useCallback(args => {
-    const { ctx, rect, isSelected, spriteManager, theme, column } = args;
+  const drawHeader: DrawHeaderCallback = useCallback(
+    args => {
+      const { ctx, rect, isSelected, spriteManager, theme, column } = args;
+      const columnMeta = availableColumns.find(col => col.id === column.id);
+      const isRightAligned = columnMeta?.headerAlign === "right";
 
-    if (isSelected && column.id !== "empty") {
-      const iconSize = 16;
-      const padding = 8;
-      const x = rect.x + rect.width - iconSize - padding;
-      const y = rect.y + (rect.height - iconSize) / 2;
+      if (isSelected) {
+        ctx.fillStyle = themeValues.colors.background.default1;
+        ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+      }
 
-      spriteManager.drawSprite("gripVertical", "normal", ctx, x, y, iconSize, theme);
-    }
+      if (isSelected && column.id !== "empty" && !columnMeta?.disableReorder) {
+        const iconSize = 16;
+        const padding = 8;
+        const x = rect.x + rect.width - iconSize - padding;
+        const y = rect.y + (rect.height - iconSize) / 2;
 
-    return false;
-  }, []);
+        spriteManager.drawSprite("gripVertical", "normal", ctx, x, y, iconSize, theme);
+      }
+
+      if (isRightAligned && column.id !== "empty") {
+        const xPad = theme.cellHorizontalPadding;
+        const gripReserved = isSelected ? 24 : 0;
+        const drawX = rect.x + rect.width - xPad - gripReserved;
+        const font = `${theme.headerFontStyle} ${theme.fontFamily}`;
+
+        ctx.font = font;
+        ctx.fillStyle = isSelected ? theme.textHeaderSelected : theme.textHeader;
+
+        const textY = rect.y + rect.height / 2 + getMiddleCenterBias(ctx, font);
+
+        ctx.textAlign = "right";
+        ctx.fillText(column.title, drawX, textY);
+        ctx.textAlign = "left";
+
+        if (column.icon !== undefined) {
+          const headerSize = theme.headerIconSize;
+
+          spriteManager.drawSprite(
+            column.icon,
+            isSelected ? "selected" : "normal",
+            ctx,
+            rect.x + xPad,
+            rect.y + (rect.height - headerSize) / 2,
+            headerSize,
+            theme,
+          );
+        }
+
+        return true;
+      }
+
+      return false;
+    },
+    [themeValues, availableColumns],
+  );
   const handleRemoveRows = useCallback(
     (rows: number[]) => {
       if (selection?.rows) {
         onRowsRemoved(rows);
-        setSelection(undefined);
+        setSelectionState(undefined);
       }
     },
-    [selection, onRowsRemoved],
+    [selection, onRowsRemoved, setSelectionState],
   );
   const handleColumnResize = useCallback(
     (column: GridColumn, newSize: number) => {
@@ -414,9 +515,16 @@ const Datagrid = ({
         return;
       }
 
+      const startColumn = availableColumns[startIndex];
+      const endColumn = availableColumns[endIndex];
+
+      if (startColumn?.disableReorder || endColumn?.disableReorder) {
+        return;
+      }
+
       onColumnMoved(startIndex, endIndex);
     },
-    [clearTooltip, onColumnMoved, tooltip],
+    [availableColumns, clearTooltip, onColumnMoved, tooltip],
   );
   const selectionActionsComponent = useMemo(
     () =>
@@ -505,7 +613,7 @@ const Datagrid = ({
                     columns={availableColumns}
                     rows={rowsTotal}
                     freezeColumns={freezeColumns}
-                    smoothScrollX
+                    smoothScrollX={smoothScrollX}
                     rowMarkers={rowMarkers}
                     rowSelect="multi"
                     rowSelectionMode="multi"
@@ -516,6 +624,7 @@ const Datagrid = ({
                     onColumnResize={handleColumnResize}
                     onHeaderClicked={handleHeaderClicked}
                     onCellClicked={handleCellClick}
+                    onCellActivated={onCellActivated}
                     onGridSelectionChange={handleGridSelectionChange}
                     onItemHovered={handleRowHover}
                     getRowThemeOverride={handleGetThemeOverride}
@@ -570,7 +679,7 @@ const Datagrid = ({
                             )}
                       </div>
                     }
-                    rowMarkerWidth={48}
+                    rowMarkerWidth={rowMarkerWidth ?? DEFAULT_ROW_MARKER_WIDTH}
                   />
                   {/* FIXME: https://github.com/glideapps/glide-data-grid/issues/505 */}
                   {hasColumnGroups && <div className={classes.columnGroupFixer} />}
@@ -604,5 +713,3 @@ const Datagrid = ({
     </FullScreenContainer>
   );
 };
-
-export default Datagrid;

@@ -1,18 +1,24 @@
 import {
-  NumberCell,
+  type NumberCell,
   numberCellEmptyValue,
-  NumberCellProps,
+  type NumberCellProps,
 } from "@dashboard/components/Datagrid/customCells/NumberCell";
-import { Locale } from "@dashboard/components/Locale";
-import { DotStatus } from "@dashboard/components/StatusDot/StatusDot";
-import { CustomCell, GridCell, GridCellKind, TextCell } from "@glideapps/glide-data-grid";
-import { Option } from "@saleor/macaw-ui-next";
+import { type Locale } from "@dashboard/components/Locale";
+import { type DotStatus } from "@dashboard/components/StatusDot/StatusDot";
+import {
+  type CustomCell,
+  type GridCell,
+  GridCellKind,
+  type TextCell,
+  type Theme,
+} from "@glideapps/glide-data-grid";
+import { type Option } from "@saleor/macaw-ui-next";
 
-import { DropdownCell, DropdownCellProps } from "./DropdownCell";
-import { MoneyCell, MoneyDiscuntedCell } from "./Money";
-import { hueToPillColorLight, PillCell, PillColor, stringToHue } from "./PillCell";
-import { StatusCell } from "./StatusCell";
-import { ThumbnailCell } from "./ThumbnailCell";
+import { type DropdownCell, type DropdownCellProps } from "./DropdownCell";
+import { type MoneyCell, type MoneyDiscuntedCell } from "./Money";
+import { hueToPillColorLight, type PillCell, type PillColor, stringToHue } from "./PillCell";
+import { type StatusCell } from "./StatusCell";
+import { type ThumbnailCell } from "./ThumbnailCell";
 
 const common = {
   allowOverlay: true,
@@ -45,6 +51,50 @@ export function readonlyTextCell(
   };
 }
 
+export function loadMoreTextCell(
+  value: string,
+  themeOverride?: Partial<Theme>,
+  options?: { loading?: boolean },
+): TextCell {
+  return {
+    cursor: options?.loading ? "default" : "pointer",
+    allowOverlay: false,
+    readonly: true,
+    data: value,
+    displayData: value,
+    kind: GridCellKind.Text,
+    style: options?.loading ? "faded" : "normal",
+    themeOverride,
+  };
+}
+
+interface ThrobberCellData {
+  kind: "throbber-cell";
+}
+
+export type ThrobberCell = CustomCell<ThrobberCellData>;
+
+interface ChevronCellData {
+  kind: "chevron-cell";
+  direction: "down" | "right";
+}
+
+export type ChevronCell = CustomCell<ChevronCellData>;
+
+export function chevronCell(expanded: boolean, hasCursorPointer = true): ChevronCell {
+  return {
+    cursor: hasCursorPointer ? "pointer" : "default",
+    allowOverlay: false,
+    readonly: true,
+    kind: GridCellKind.Custom,
+    copyData: "",
+    data: {
+      kind: "chevron-cell",
+      direction: expanded ? "down" : "right",
+    },
+  };
+}
+
 export function tagsCell(
   tags: Array<{ tag: string; color: string }>,
   selectedTags: string[],
@@ -73,13 +123,14 @@ export function booleanCell(value: boolean, options: Partial<GridCell> = {}): Gr
   };
 }
 
-export function loadingCell(): GridCell {
+export function loadingCell(): ThrobberCell {
   return {
     kind: GridCellKind.Custom,
-    allowOverlay: true,
+    allowOverlay: false,
+    readonly: true,
     copyData: "",
     data: {
-      kind: "spinner-cell",
+      kind: "throbber-cell",
     },
   };
 }
@@ -143,11 +194,10 @@ interface MoneyDiscountedCellData {
   undiscounted?: string | number;
   currency: string;
   locale: Locale;
-  lineItemId?: string;
 }
 
 export function moneyDiscountedCell(
-  { value, undiscounted, currency, locale, lineItemId }: MoneyDiscountedCellData,
+  { value, undiscounted, currency, locale }: MoneyDiscountedCellData,
   opts?: Partial<GridCell>,
 ): MoneyDiscuntedCell {
   return {
@@ -159,7 +209,6 @@ export function moneyDiscountedCell(
       value,
       currency,
       undiscounted,
-      lineItemId,
       locale,
     },
     copyData: value?.toString() ?? "",
@@ -168,7 +217,7 @@ export function moneyDiscountedCell(
 
 export function dropdownCell(
   value: Option,
-  dataOpts: Pick<DropdownCellProps, "allowCustomValues" | "emptyOption"> &
+  dataOpts: Pick<DropdownCellProps, "allowCustomValues" | "emptyOption" | "swatch"> &
     ({ choices: Option[] } | { update: (text: string) => Promise<Option[]> }),
   opts?: Partial<GridCell>,
 ): DropdownCell {

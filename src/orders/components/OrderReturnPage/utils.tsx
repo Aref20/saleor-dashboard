@@ -1,13 +1,21 @@
 // @ts-strict-ignore
 import { getCurrencyDecimalPoints } from "@dashboard/components/PriceField/utils";
-import { FulfillmentStatus, OrderDetailsFragment, TransactionActionEnum } from "@dashboard/graphql";
+import {
+  FulfillmentStatus,
+  type OrderDetailsFragment,
+  TransactionActionEnum,
+} from "@dashboard/graphql";
 import { getById } from "@dashboard/misc";
-import { Node } from "@dashboard/types";
-import { MessageDescriptor } from "react-intl";
+import { type Node } from "@dashboard/types";
+import { type MessageDescriptor } from "react-intl";
 
-import { PaymentSubmitCardValuesProps } from "./components/PaymentSubmitCard/PaymentSubmitCardValues";
+import { type PaymentSubmitCardValuesProps } from "./components/PaymentSubmitCard/PaymentSubmitCardValues";
 import { submitCardMessages } from "./components/TransactionSubmitCard/messages";
-import { FormsetQuantityData, FormsetReplacementData, LineItemOptions } from "./form";
+import {
+  type FormsetQuantityData,
+  type FormsetReplacementData,
+  type LineItemOptions,
+} from "./form";
 
 type OrderLine = OrderDetailsFragment["lines"][0];
 type FulfillmentLine = OrderDetailsFragment["fulfillments"][0]["lines"][0];
@@ -29,6 +37,28 @@ export const getWaitingFulfillments = (order: OrderDetailsFragment) =>
 
 export const getUnfulfilledLines = (order?: OrderDetailsFragment) =>
   order?.lines.filter(line => line.quantityToFulfill > 0) || [];
+
+export const filterOrderLinesByOrderLineId = (
+  lines: OrderDetailsFragment["lines"],
+  orderLineId?: string,
+): OrderDetailsFragment["lines"] =>
+  orderLineId ? lines.filter(line => line.id === orderLineId) : lines;
+
+export const filterFulfillmentsByOrderLineId = (
+  fulfillments: OrderDetailsFragment["fulfillments"],
+  orderLineId?: string,
+): OrderDetailsFragment["fulfillments"] => {
+  if (!orderLineId) {
+    return fulfillments;
+  }
+
+  return fulfillments
+    .map(fulfillment => ({
+      ...fulfillment,
+      lines: fulfillment.lines?.filter(line => line.orderLine?.id === orderLineId) ?? [],
+    }))
+    .filter(fulfillment => fulfillment.lines.length > 0);
+};
 
 export const getAllOrderFulfilledLines = (order?: OrderDetailsFragment): ParsedFulfillmentLine[] =>
   getFulfilledFulfillemnts(order).reduce(

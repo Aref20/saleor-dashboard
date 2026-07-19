@@ -1,19 +1,21 @@
-import { DocumentNode, useApolloClient } from "@apollo/client";
-import { MetadataFormData } from "@dashboard/components/Metadata";
+import { type DocumentNode, useApolloClient } from "@apollo/client";
+import { type MetadataFormData } from "@dashboard/components/Metadata";
 import {
   OrderDetailsDocument,
   useUpdateMetadataMutation,
   useUpdatePrivateMetadataMutation,
 } from "@dashboard/graphql";
-import { renderHook } from "@testing-library/react-hooks";
-import { act } from "react-dom/test-utils";
+import { renderHook } from "@testing-library/react";
+import { act } from "react";
 
 import { useHandleMetadataSubmit } from "./useHandleMetadataSubmit";
 
 // Mocks
 const mockNotify = jest.fn();
 
-jest.mock("@dashboard/hooks/useNotifier", () => () => mockNotify);
+jest.mock("@dashboard/hooks/useNotifier", () => ({
+  useNotifier: () => mockNotify,
+}));
 
 jest.mock("@apollo/client", () => ({
   ...(jest.requireActual("@apollo/client") as {}),
@@ -185,6 +187,7 @@ describe("useHandleMetadataSubmit", () => {
     });
 
     // Assert
+    expect(mockClient.refetchQueries).not.toHaveBeenCalled();
     expect(mockOnClose).not.toHaveBeenCalled();
     expect(mockNotify).not.toHaveBeenCalledWith(expect.objectContaining({ status: "success" }));
   });

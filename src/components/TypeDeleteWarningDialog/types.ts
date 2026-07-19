@@ -1,4 +1,4 @@
-import { MessageDescriptor } from "react-intl";
+import { type MessageDescriptor } from "react-intl";
 
 export type CommonTypeDeleteWarningMessages = Record<
   "title" | "viewAssignedItemsButtonLabel",
@@ -12,5 +12,5 @@ export type TypeDeleteWarningMessages = Partial<
 export interface TypeBaseData {
   id: string;
   name: string;
-  slug?: string;
+  slug?: string | null;
 }

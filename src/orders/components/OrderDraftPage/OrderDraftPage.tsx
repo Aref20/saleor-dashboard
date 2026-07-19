@@ -1,8 +1,10 @@
 // @ts-strict-ignore
-import { FetchResult } from "@apollo/client";
+import { type FetchResult } from "@apollo/client";
 import { TopNav } from "@dashboard/components/AppLayout/TopNav";
+import { mapExtensionMenuItemsToTopNavItems } from "@dashboard/components/AppLayout/TopNav/mapExtensionMenuItems";
 import CardSpacer from "@dashboard/components/CardSpacer";
-import { ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
+import { type ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
+import { iconSize, iconStrokeWidthBySize } from "@dashboard/components/icons";
 import { DetailPageLayout } from "@dashboard/components/Layouts";
 import { Savebar } from "@dashboard/components/Savebar";
 import { AppWidgets } from "@dashboard/extensions/components/AppWidgets/AppWidgets";
@@ -10,39 +12,40 @@ import { extensionMountPoints } from "@dashboard/extensions/extensionMountPoints
 import { getExtensionsItemsForDraftOrderDetails } from "@dashboard/extensions/getExtensionsItems";
 import { useExtensions } from "@dashboard/extensions/hooks/useExtensions";
 import {
-  ChannelUsabilityDataQuery,
-  OrderDetailsFragment,
-  OrderErrorFragment,
-  OrderLineInput,
-  OrderNoteUpdateMutation,
-  SearchCustomersQuery,
+  type ChannelUsabilityDataQuery,
+  type OrderDetailsFragment,
+  type OrderErrorFragment,
+  type OrderLineInput,
+  type OrderNoteUpdateMutation,
 } from "@dashboard/graphql";
 import { useBackLinkWithState } from "@dashboard/hooks/useBackLinkWithState";
-import { SubmitPromise } from "@dashboard/hooks/useForm";
+import { type SubmitPromise } from "@dashboard/hooks/useForm";
 import useNavigator from "@dashboard/hooks/useNavigator";
-import OrderChannelSectionCard from "@dashboard/orders/components/OrderChannelSectionCard";
+import { rippleDraftOrderMetadata } from "@dashboard/orders/ripples/draftOrderMetadata";
 import { orderDraftListUrl } from "@dashboard/orders/urls";
-import { FetchMoreProps, RelayToFlat } from "@dashboard/types";
+import { OrderDiscountContext } from "@dashboard/products/components/OrderDiscountProviders/OrderDiscountProvider";
 import { Divider } from "@saleor/macaw-ui-next";
+import { Trash2 } from "lucide-react";
+import { useContext, useMemo } from "react";
 import { useIntl } from "react-intl";
 
-import OrderCustomer, { CustomerEditData } from "../OrderCustomer";
+import OrderCustomer from "../OrderCustomer";
+import { messages as orderDetailsPageMessages } from "../OrderDetailsPage/messages";
 import Title from "../OrderDetailsPage/Title";
 import OrderDraftDetails from "../OrderDraftDetails/OrderDraftDetails";
-import OrderHistory, { FormData as HistoryFormData } from "../OrderHistory";
+import { type FormData as HistoryFormData, OrderHistory } from "../OrderHistory";
+import { OrderSummary } from "../OrderSummary/OrderSummary";
 import OrderDraftAlert from "./OrderDraftAlert";
 
-interface OrderDraftPageProps extends FetchMoreProps {
+interface OrderDraftPageProps {
+  loading?: boolean;
   disabled: boolean;
   order?: OrderDetailsFragment;
   channelUsabilityData?: ChannelUsabilityDataQuery;
-  users: RelayToFlat<SearchCustomersQuery["search"]>;
-  usersLoading: boolean;
   errors: OrderErrorFragment[];
   saveButtonBarState: ConfirmButtonTransitionState;
-  fetchUsers: (query: string) => void;
   onBillingAddressEdit: () => void;
-  onCustomerEdit: (data: CustomerEditData) => void;
+  onCustomerChangeClick: () => void;
   onDraftFinalize: () => void;
   onDraftRemove: () => void;
   onNoteAdd: (data: HistoryFormData) => SubmitPromise<any[]>;
@@ -51,11 +54,14 @@ interface OrderDraftPageProps extends FetchMoreProps {
   onOrderLineAdd: () => void;
   onOrderLineChange: (id: string, data: OrderLineInput) => void;
   onOrderLineRemove: (id: string) => void;
+  orderLineRemoveConfirmState?: ConfirmButtonTransitionState;
+  orderLineRemoveErrors?: OrderErrorFragment[];
   onProductClick: (id: string) => void;
   onShippingAddressEdit: () => void;
   onShippingMethodEdit: () => void;
   onProfileView: () => void;
   onOrderLineShowMetadata: (id: string) => void;
+  onOrderShowMetadata: () => void;
 }
 
 const draftOrderListUrl = orderDraftListUrl();
@@ -63,33 +69,32 @@ const draftOrderListUrl = orderDraftListUrl();
 const OrderDraftPage = (props: OrderDraftPageProps) => {
   const {
     loading,
-    fetchUsers,
-    hasMore,
     saveButtonBarState,
     onBillingAddressEdit,
-    onCustomerEdit,
+    onCustomerChangeClick,
     onDraftFinalize,
     onDraftRemove,
-    onFetchMore,
     onNoteAdd,
     onNoteUpdateLoading,
     onNoteUpdate,
     onOrderLineAdd,
     onOrderLineChange,
     onOrderLineRemove,
+    orderLineRemoveConfirmState,
+    orderLineRemoveErrors,
     onShippingAddressEdit,
     onShippingMethodEdit,
     onProfileView,
     onOrderLineShowMetadata,
+    onOrderShowMetadata,
     order,
     channelUsabilityData,
-    users,
-    usersLoading,
     errors,
     disabled,
   } = props;
   const navigate = useNavigator();
   const intl = useIntl();
+  const orderDiscountContext = useContext(OrderDiscountContext);
   const backLinkUrl = useBackLinkWithState({
     path: draftOrderListUrl,
   });
@@ -101,25 +106,31 @@ const OrderDraftPage = (props: OrderDraftPageProps) => {
     DRAFT_ORDER_DETAILS_MORE_ACTIONS,
     order?.id,
   );
+  const menuItems = useMemo(
+    () => [
+      ...mapExtensionMenuItemsToTopNavItems(extensionMenuItems),
+      {
+        label: intl.formatMessage(orderDetailsPageMessages.cancelOrder),
+        onSelect: onDraftRemove,
+        testId: "cancel-order",
+        color: "critical1" as const,
+        icon: <Trash2 size={iconSize.small} strokeWidth={iconStrokeWidthBySize.small} />,
+      },
+    ],
+    [extensionMenuItems, intl, onDraftRemove],
+  );
 
   return (
     <DetailPageLayout>
-      <TopNav href={backLinkUrl} title={<Title order={order} />}>
-        <TopNav.Menu
-          items={[
-            {
-              label: intl.formatMessage({
-                id: "PAqicb",
-                defaultMessage: "Cancel order",
-                description: "button",
-              }),
-              onSelect: onDraftRemove,
-              color: "critical1" as const,
-            },
-            ...extensionMenuItems,
-          ]}
-          dataTestId="menu"
+      <TopNav href={backLinkUrl} title={<Title order={order} />} actionsGap={3}>
+        <TopNav.MetadataButton
+          onClick={onOrderShowMetadata}
+          disabled={!order}
+          data-test-id="show-order-metadata"
+          title={intl.formatMessage(orderDetailsPageMessages.editOrderMetadata)}
+          ripple={rippleDraftOrderMetadata}
         />
+        <TopNav.Menu items={menuItems} dataTestId="menu" />
       </TopNav>
       <DetailPageLayout.Content>
         <OrderDraftAlert order={order} channelUsabilityData={channelUsabilityData} />
@@ -128,12 +139,26 @@ const OrderDraftPage = (props: OrderDraftPageProps) => {
           channelUsabilityData={channelUsabilityData}
           errors={errors}
           loading={loading}
+          orderLineRemoveConfirmState={orderLineRemoveConfirmState}
+          orderLineRemoveErrors={orderLineRemoveErrors}
           onOrderLineAdd={onOrderLineAdd}
           onOrderLineChange={onOrderLineChange}
           onOrderLineRemove={onOrderLineRemove}
-          onShippingMethodEdit={onShippingMethodEdit}
           onOrderLineShowMetadata={onOrderLineShowMetadata}
         />
+        {order && orderDiscountContext && (
+          <>
+            <CardSpacer />
+            <OrderSummary
+              order={order}
+              isEditable
+              onShippingMethodEdit={onShippingMethodEdit}
+              errors={errors}
+              {...orderDiscountContext}
+            />
+            <CardSpacer />
+          </>
+        )}
         <OrderHistory
           history={order?.events}
           orderCurrency={order?.total?.gross.currency}
@@ -146,21 +171,13 @@ const OrderDraftPage = (props: OrderDraftPageProps) => {
         <OrderCustomer
           canEditAddresses={!!order?.user}
           canEditCustomer={true}
-          fetchUsers={fetchUsers}
-          hasMore={hasMore}
-          loading={usersLoading}
           errors={errors}
           order={order as OrderDetailsFragment}
-          users={users}
           onBillingAddressEdit={onBillingAddressEdit}
-          onCustomerEdit={onCustomerEdit}
-          onFetchMore={onFetchMore}
+          onCustomerChangeClick={onCustomerChangeClick}
           onProfileView={onProfileView}
           onShippingAddressEdit={onShippingAddressEdit}
         />
-        <CardSpacer />
-        <Divider />
-        <OrderChannelSectionCard channel={order?.channel} />
         {DRAFT_ORDER_DETAILS_WIDGETS.length > 0 && order.id && (
           <>
             <CardSpacer />

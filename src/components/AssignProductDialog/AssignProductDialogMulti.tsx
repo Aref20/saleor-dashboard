@@ -1,26 +1,40 @@
 // @ts-strict-ignore
-import { ConfirmButton, ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
+import {
+  ConfirmButton,
+  type ConfirmButtonTransitionState,
+} from "@dashboard/components/ConfirmButton";
 import { InfiniteScroll } from "@dashboard/components/InfiniteScroll";
 import { DashboardModal } from "@dashboard/components/Modal";
-import ResponsiveTable from "@dashboard/components/ResponsiveTable";
+import { ResponsiveTable } from "@dashboard/components/ResponsiveTable";
 import TableCellAvatar from "@dashboard/components/TableCellAvatar";
 import TableRowLink from "@dashboard/components/TableRowLink";
 import { SaleorThrobber } from "@dashboard/components/Throbber";
+import { type ProductWhereInput } from "@dashboard/graphql";
+import { useAssignPickerListDisplayState } from "@dashboard/hooks/useAssignPickerListDisplayState";
 import useModalDialogOpen from "@dashboard/hooks/useModalDialogOpen";
-import useSearchQuery from "@dashboard/hooks/useSearchQuery";
-import { maybe } from "@dashboard/misc";
-import { Container, FetchMoreProps } from "@dashboard/types";
+import { useModalSearchWithFilters } from "@dashboard/hooks/useModalSearchWithFilters";
+import { useStalePickerList } from "@dashboard/hooks/useStalePickerList";
+import { maybe, renderCollection } from "@dashboard/misc";
+import { type Container, type FetchMoreProps } from "@dashboard/types";
 import { TableBody, TableCell, TextField } from "@material-ui/core";
 import { Text } from "@saleor/macaw-ui-next";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 
+import { AssignPickerListEmptyStateRow } from "../AssignPickerListEmptyState/AssignPickerListEmptyState";
+import { AssignPickerListLoadingRow } from "../AssignPickerListLoading/AssignPickerListLoading";
 import BackButton from "../BackButton";
 import Checkbox from "../Checkbox";
+import { useModalProductFilterContext } from "../ModalFilters/entityConfigs/ModalProductFilterProvider";
+import { ModalFilters } from "../ModalFilters/ModalFilters";
 import { messages } from "./messages";
 import { useStyles } from "./styles";
-import { Products, SelectedChannel } from "./types";
-import { isProductAvailableInVoucherChannels } from "./utils";
+import { type Products, type SelectedChannel } from "./types";
+import {
+  getSelectedIdsFromDict,
+  hasMultiSelectionChanged,
+  isProductAvailableInVoucherChannels,
+} from "./utils";
 
 interface AssignProductDialogMultiProps extends FetchMoreProps {
   confirmButtonState: ConfirmButtonTransitionState;
@@ -29,13 +43,18 @@ interface AssignProductDialogMultiProps extends FetchMoreProps {
   productUnavailableText?: string;
   selectedIds?: Record<string, boolean>;
   loading: boolean;
-  onFetch: (value: string) => void;
+  onFilterChange?: (
+    filterVariables: ProductWhereInput,
+    channel: string | undefined,
+    query: string,
+  ) => void;
   onSubmit: (data: Array<Container & Omit<Partial<Products[number]>, "name">>) => void;
   onClose: () => void;
   labels?: {
     confirmBtn?: string;
   };
   open: boolean;
+  skipFetchOnOpen?: boolean;
 }
 
 const scrollableTargetId = "assignProductScrollableDialog";
@@ -49,34 +68,69 @@ export const AssignProductDialogMulti = (props: AssignProductDialogMultiProps) =
     loading,
     products,
     onClose,
-    onFetch,
+    onFilterChange,
     onFetchMore,
     onSubmit,
     selectedIds,
     labels,
     open,
+    skipFetchOnOpen = false,
   } = props;
   const classes = useStyles(props);
   const intl = useIntl();
-  const [query, onQueryChange, queryReset] = useSearchQuery(onFetch);
-  const [productsDict, setProductsDict] = useState(selectedIds || {});
+  const [productsDict, setProductsDict] = useState<Record<string, boolean>>({});
+  const [initialSelection, setInitialSelection] = useState<Record<string, boolean>>({});
+  const { combinedFilters, clearFilters } = useModalProductFilterContext();
+  const selectedIdsRef = useRef(selectedIds);
+
+  selectedIdsRef.current = selectedIds;
+
+  const { query, onQueryChange, resetQuery } = useModalSearchWithFilters({
+    filterVariables: combinedFilters,
+    open,
+    skipFetchOnOpen,
+    onFetch: (filters, query) => onFilterChange?.(filters.where, filters.channel, query),
+  });
 
   // Keep selected product data to send them back when submitting
   const productsData = useRef<Products>([]);
 
-  useEffect(() => {
-    if (selectedIds) {
-      setProductsDict(prev => {
-        const prevIds = Object.keys(prev);
-        const newIds = Object.keys(selectedIds);
-        const preSelected = newIds
-          .filter(n => !prevIds.includes(n))
-          .reduce((p, c) => ({ ...p, [c]: true }), {});
+  const resetDialogState = () => {
+    resetQuery();
+    clearFilters();
+  };
 
-        return { ...prev, ...preSelected };
-      });
+  const handleClose = () => {
+    resetDialogState();
+    onClose();
+  };
+
+  useEffect(() => {
+    if (!open) {
+      setProductsDict({});
+      setInitialSelection({});
+      productsData.current = [];
+
+      return;
     }
-  }, [selectedIds]);
+
+    const nextInitialSelection = selectedIdsRef.current || {};
+
+    setInitialSelection(nextInitialSelection);
+    setProductsDict(nextInitialSelection);
+    productsData.current = [];
+  }, [open]);
+
+  const hasSelectionChanged = useMemo(
+    () => hasMultiSelectionChanged(productsDict, initialSelection),
+    [productsDict, initialSelection],
+  );
+  const selectedCount = useMemo(() => getSelectedIdsFromDict(productsDict).length, [productsDict]);
+
+  useModalDialogOpen(open, {
+    onOpen: resetDialogState,
+    onClose: resetDialogState,
+  });
 
   const handleSubmit = () => {
     const selectedProductsAsArray = Object.keys(productsDict)
@@ -109,99 +163,127 @@ export const AssignProductDialogMulti = (props: AssignProductDialogMultiProps) =
     }));
   };
 
-  const handleClose = () => {
-    queryReset();
-    onClose();
-  };
-
-  useModalDialogOpen(open, {
-    onOpen: () => {
-      queryReset();
-      setProductsDict(selectedIds || {});
-    },
-    onClose: handleClose,
-  });
+  const displayedProducts = useStalePickerList(products, loading, open);
+  const { showEmptyState, showListLoading } = useAssignPickerListDisplayState(
+    loading,
+    displayedProducts.length,
+  );
 
   return (
-    <>
-      <TextField
-        name="query"
-        value={query}
-        onChange={onQueryChange}
-        label={intl.formatMessage(messages.assignProductDialogSearch)}
-        placeholder={intl.formatMessage(messages.assignProductDialogContent)}
-        fullWidth
-        InputProps={{
-          autoComplete: "off",
-          endAdornment: loading && <SaleorThrobber size={16} />,
-        }}
-      />
+    <DashboardModal onChange={handleClose} open={open}>
+      <DashboardModal.Content size="picker">
+        <DashboardModal.PickerHeader
+          toolbar={
+            <>
+              <TextField
+                data-test-id="product-search-input"
+                name="query"
+                value={query}
+                onChange={onQueryChange}
+                label={intl.formatMessage(messages.assignProductDialogSearch)}
+                placeholder={intl.formatMessage(messages.assignProductDialogContent)}
+                fullWidth
+                InputProps={{
+                  autoComplete: "off",
+                  endAdornment: loading && <SaleorThrobber size={16} />,
+                }}
+              />
 
-      <InfiniteScroll
-        id={scrollableTargetId}
-        dataLength={products?.length ?? 0}
-        next={onFetchMore}
-        hasMore={hasMore}
-        scrollThreshold="100px"
-        scrollableTarget={scrollableTargetId}
-      >
-        <ResponsiveTable key="table">
-          <TableBody>
-            {products &&
-              products.map(product => {
-                const isSelected = productsDict[product.id] || false;
-                const isProductAvailable = isProductAvailableInVoucherChannels(
-                  product.channelListings,
-                  selectedChannels,
-                );
-
-                return (
-                  <TableRowLink key={product.id} data-test-id="assign-product-table-row">
-                    <TableCell padding="checkbox" className={classes.checkboxCell}>
-                      <Checkbox
-                        checked={isSelected}
-                        disabled={!isProductAvailable}
-                        onChange={() => handleChange(product.id)}
-                      />
-                    </TableCell>
-                    <TableCellAvatar
-                      className={classes.avatar}
-                      thumbnail={maybe(() => product.thumbnail.url)}
-                      style={{
-                        opacity: !isProductAvailable ? 0.5 : 1,
-                      }}
-                    />
-                    <TableCell className={classes.colName}>
-                      {product.name}
-                      {!isProductAvailable && productUnavailableText && (
-                        <Text display="block" size={1} color="default2">
-                          {productUnavailableText}
-                        </Text>
-                      )}
-                    </TableCell>
-                  </TableRowLink>
-                );
-              })}
-            {!loading && (products?.length ?? 0) === 0 && (
-              <Text>
-                <Text>{intl.formatMessage(messages.noProductsFound)}</Text>
-              </Text>
-            )}
-          </TableBody>
-        </ResponsiveTable>
-      </InfiniteScroll>
-
-      <DashboardModal.Actions>
-        <BackButton onClick={handleClose} />
-        <ConfirmButton
-          data-test-id="submit"
-          transitionState={confirmButtonState}
-          type="submit"
-          onClick={handleSubmit}
+              <ModalFilters />
+            </>
+          }
         >
-          {labels?.confirmBtn ?? <FormattedMessage {...messages.assignProductDialogButton} />}
-        </ConfirmButton>
-      </DashboardModal.Actions>
-    </>
+          <FormattedMessage {...messages.assignVariantDialogHeader} />
+        </DashboardModal.PickerHeader>
+
+        <DashboardModal.Body fill id={scrollableTargetId}>
+          <InfiniteScroll
+            flush
+            dataLength={displayedProducts.length}
+            next={onFetchMore}
+            hasMore={hasMore}
+            scrollThreshold="100px"
+            scrollableTarget={scrollableTargetId}
+          >
+            <ResponsiveTable bleed fillHeight key="table">
+              <TableBody data-test-id="products-list">
+                {showListLoading ? (
+                  <AssignPickerListLoadingRow colSpan={3} />
+                ) : (
+                  renderCollection(
+                    displayedProducts,
+                    product => {
+                      if (!product) {
+                        return null;
+                      }
+
+                      const isSelected = productsDict[product.id] || false;
+                      const isProductAvailable = isProductAvailableInVoucherChannels(
+                        product.channelListings,
+                        selectedChannels,
+                      );
+
+                      return (
+                        <TableRowLink key={product.id} data-test-id="assign-product-table-row">
+                          <TableCell padding="checkbox">
+                            <Checkbox
+                              checked={isSelected}
+                              disabled={!isProductAvailable}
+                              onChange={() => handleChange(product.id)}
+                            />
+                          </TableCell>
+                          <TableCellAvatar
+                            className={classes.avatar}
+                            thumbnail={maybe(() => product.thumbnail.url)}
+                            style={{
+                              opacity: !isProductAvailable ? 0.5 : 1,
+                            }}
+                          />
+                          <TableCell className={classes.wideCell}>
+                            {product.name}
+                            {!isProductAvailable && productUnavailableText && (
+                              <Text display="block" size={1} color="default2">
+                                {productUnavailableText}
+                              </Text>
+                            )}
+                          </TableCell>
+                        </TableRowLink>
+                      );
+                    },
+                    () =>
+                      showEmptyState && (
+                        <AssignPickerListEmptyStateRow colSpan={3}>
+                          {intl.formatMessage(messages.noProductsFound)}
+                        </AssignPickerListEmptyStateRow>
+                      ),
+                  )
+                )}
+              </TableBody>
+            </ResponsiveTable>
+          </InfiniteScroll>
+        </DashboardModal.Body>
+
+        <DashboardModal.Actions>
+          <BackButton onClick={handleClose} />
+          <ConfirmButton
+            data-test-id="submit"
+            disabled={!hasSelectionChanged}
+            transitionState={confirmButtonState}
+            type="submit"
+            onClick={handleSubmit}
+          >
+            {selectedCount > 0
+              ? intl.formatMessage(messages.assignCountedButton, {
+                  label:
+                    labels?.confirmBtn ?? intl.formatMessage(messages.assignProductDialogButton),
+                  count: selectedCount,
+                })
+              : (labels?.confirmBtn ?? (
+                  <FormattedMessage {...messages.assignProductDialogButton} />
+                ))}
+          </ConfirmButton>
+        </DashboardModal.Actions>
+      </DashboardModal.Content>
+    </DashboardModal>
   );
 };

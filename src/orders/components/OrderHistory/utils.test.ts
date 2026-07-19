@@ -1,4 +1,4 @@
-import { OrderEventFragment, OrderEventsEnum } from "@dashboard/graphql";
+import { type OrderEventFragment, OrderEventsEnum } from "@dashboard/graphql";
 
 import { getDateGroupKey, groupEventsByDate } from "./utils";
 
@@ -82,6 +82,8 @@ describe("groupEventsByDate", () => {
       discount: null,
       relatedOrder: null,
       related: null,
+      composedId: null,
+      warehouse: null,
       user: null,
       app: null,
       lines: null,

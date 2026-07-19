@@ -7,13 +7,12 @@ import {
   getExtensionsItemsForMenuOverviewActions,
 } from "@dashboard/extensions/getExtensionsItems";
 import { useExtensions } from "@dashboard/extensions/hooks/useExtensions";
-import { MenuFragment } from "@dashboard/graphql";
+import { type MenuFragment } from "@dashboard/graphql";
 import useNavigator from "@dashboard/hooks/useNavigator";
 import { sectionNames } from "@dashboard/intl";
-import { menuListUrl, MenuListUrlSortField } from "@dashboard/structures/urls";
-import { ListActions, PageListProps, SortPage } from "@dashboard/types";
+import { menuListUrl, type MenuListUrlSortField } from "@dashboard/structures/urls";
+import { type ListActions, type PageListProps, type SortPage } from "@dashboard/types";
 import { Box, Button, Text } from "@saleor/macaw-ui-next";
-import { ChevronRight } from "lucide-react";
 import { FormattedMessage, useIntl } from "react-intl";
 
 import MenuList from "../MenuList";
@@ -50,18 +49,13 @@ const MenuListPage = ({ selectedMenuIds, ...listProps }: MenuListPageProps) => {
         withoutBorder
       >
         <Box __flex={1} display="flex" justifyContent="space-between" alignItems="center">
-          <Box display="flex">
-            <Box marginX={5} display="flex" alignItems="center">
-              <ChevronRight />
-            </Box>
-            <Text size={6}>
-              <FormattedMessage
-                id="vDp2tH"
-                defaultMessage="All structures"
-                description="all structures"
-              />
-            </Text>
-          </Box>
+          <Text size={6} fontWeight="regular">
+            <FormattedMessage
+              id="vDp2tH"
+              defaultMessage="All structures"
+              description="all structures"
+            />
+          </Text>
           <Box display="flex" alignItems="center" gap={2}>
             {extensionMenuItems.length > 0 && <TopNav.Menu items={extensionMenuItems} />}
             {extensionCreateButtonItems.length > 0 ? (

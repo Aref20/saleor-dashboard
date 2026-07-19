@@ -1,38 +1,40 @@
 // @ts-strict-ignore
-import { FetchResult } from "@apollo/client";
+import { type FetchResult } from "@apollo/client";
 import { WindowTitle } from "@dashboard/components/WindowTitle";
 import { DEFAULT_INITIAL_SEARCH_DATA } from "@dashboard/config";
 import {
-  OrderDetailsWithMetadataQueryResult,
-  OrderDraftCancelMutation,
-  OrderDraftCancelMutationVariables,
-  OrderDraftFinalizeMutation,
-  OrderDraftFinalizeMutationVariables,
-  OrderDraftUpdateMutation,
-  OrderDraftUpdateMutationVariables,
-  OrderLineUpdateMutation,
-  OrderLineUpdateMutationVariables,
-  OrderNoteUpdateMutation,
-  OrderNoteUpdateMutationVariables,
+  type OrderDetailsQueryResult,
+  type OrderDraftCancelMutation,
+  type OrderDraftCancelMutationVariables,
+  type OrderDraftFinalizeMutation,
+  type OrderDraftFinalizeMutationVariables,
+  type OrderDraftUpdateMutation,
+  type OrderDraftUpdateMutationVariables,
+  type OrderLineUpdateMutation,
+  type OrderLineUpdateMutationVariables,
+  type OrderNoteUpdateMutation,
+  type OrderNoteUpdateMutationVariables,
   StockAvailability,
   useChannelUsabilityDataQuery,
   useCustomerAddressesQuery,
 } from "@dashboard/graphql";
 import useNavigator from "@dashboard/hooks/useNavigator";
-import { CustomerEditData } from "@dashboard/orders/components/OrderCustomer";
-import { OrderCustomerAddressesEditDialogOutput } from "@dashboard/orders/components/OrderCustomerAddressesEditDialog/types";
+import { type CustomerEditData } from "@dashboard/orders/components/OrderCustomer";
+import { type OrderCustomerAddressesEditDialogOutput } from "@dashboard/orders/components/OrderCustomerAddressesEditDialog/types";
 import {
   CustomerChangeActionEnum,
-  OrderCustomerChangeData,
+  type OrderCustomerChangeData,
 } from "@dashboard/orders/components/OrderCustomerChangeDialog/form";
-import OrderCustomerChangeDialog from "@dashboard/orders/components/OrderCustomerChangeDialog/OrderCustomerChangeDialog";
+import { OrderCustomerChangeDialog } from "@dashboard/orders/components/OrderCustomerChangeDialog/OrderCustomerChangeDialog";
+import { OrderCustomerEditDialog } from "@dashboard/orders/components/OrderCustomerEditDialog/OrderCustomerEditDialog";
 import { OrderLineMetadataDialog } from "@dashboard/orders/components/OrderLineMetadataDialog/OrderLineMetadataDialog";
+import { OrderMetadataDialog } from "@dashboard/orders/components/OrderMetadataDialog/OrderMetadataDialog";
 import { getVariantSearchAddress, isAnyAddressEditModalOpen } from "@dashboard/orders/utils/data";
 import { OrderDiscountProvider } from "@dashboard/products/components/OrderDiscountProviders/OrderDiscountProvider";
 import { OrderLineDiscountProvider } from "@dashboard/products/components/OrderDiscountProviders/OrderLineDiscountProvider";
 import useCustomerSearch from "@dashboard/searches/useCustomerSearch";
 import { useOrderVariantSearch } from "@dashboard/searches/useOrderVariantSearch";
-import { PartialMutationProviderOutput } from "@dashboard/types";
+import { type PartialMutationProviderOutput } from "@dashboard/types";
 import { mapEdgesToItems } from "@dashboard/utils/maps";
 import { useIntl } from "react-intl";
 
@@ -40,17 +42,17 @@ import { customerUrl } from "../../../../customers/urls";
 import { extractMutationErrors, getStringOrPlaceholder } from "../../../../misc";
 import { productUrl } from "../../../../products/urls";
 import OrderAddressFields from "../../../components/OrderAddressFields/OrderAddressFields";
-import OrderDraftCancelDialog from "../../../components/OrderDraftCancelDialog/OrderDraftCancelDialog";
+import { OrderDraftCancelDialog } from "../../../components/OrderDraftCancelDialog/OrderDraftCancelDialog";
 import OrderDraftPage from "../../../components/OrderDraftPage/OrderDraftPage";
-import OrderProductAddDialog from "../../../components/OrderProductAddDialog";
+import { OrderProductAddDialog } from "../../../components/OrderProductAddDialog/OrderProductAddDialog";
 import OrderShippingMethodEditDialog from "../../../components/OrderShippingMethodEditDialog";
-import { orderDraftListUrl, OrderUrlDialog, OrderUrlQueryParams } from "../../../urls";
+import { orderDraftListUrl, type OrderUrlDialog, type OrderUrlQueryParams } from "../../../urls";
 
 interface OrderDraftDetailsProps {
   id: string;
   params: OrderUrlQueryParams;
   loading: any;
-  data: OrderDetailsWithMetadataQueryResult["data"];
+  data: OrderDetailsQueryResult["data"];
   orderAddNote: any;
   orderUpdateNote: PartialMutationProviderOutput<
     OrderNoteUpdateMutation,
@@ -122,6 +124,7 @@ export const OrderDraftDetails = ({
     result: users,
   } = useCustomerSearch({
     variables: DEFAULT_INITIAL_SEARCH_DATA,
+    skip: params.action !== "change-customer",
   });
   const { data: customerAddresses, loading: customerAddressesLoading } = useCustomerAddressesQuery({
     variables: {
@@ -155,9 +158,7 @@ export const OrderDraftDetails = ({
       return;
     }
 
-    const modalUri = prevUser ? "customer-change" : "edit-customer-addresses";
-
-    openModal(modalUri);
+    openModal(prevUser ? "customer-change" : "edit-customer-addresses");
   };
   const handleCustomerChangeAction = (data: OrderCustomerChangeData) => {
     if (data.changeActionOption === CustomerChangeActionEnum.CHANGE_ADDRESS) {
@@ -218,16 +219,12 @@ export const OrderDraftDetails = ({
                 }),
               )
             }
-            users={mapEdgesToItems(users?.data?.search)}
-            hasMore={users?.data?.search?.pageInfo?.hasNextPage || false}
-            onFetchMore={loadMoreCustomers}
-            fetchUsers={searchUsers}
-            usersLoading={users.loading}
-            onCustomerEdit={handleCustomerChange}
+            onCustomerChangeClick={() => openModal("change-customer")}
             onDraftFinalize={() => orderDraftFinalize.mutate({ id })}
             onDraftRemove={() => openModal("cancel")}
             onOrderLineAdd={() => openModal("add-order-line")}
             onOrderLineShowMetadata={id => openModal("view-order-line-metadata", { id })}
+            onOrderShowMetadata={() => openModal("view-order-metadata")}
             order={order}
             channelUsabilityData={channelUsabilityData}
             onProductClick={id => () => navigate(productUrl(encodeURIComponent(id)))}
@@ -235,6 +232,8 @@ export const OrderDraftDetails = ({
             onShippingAddressEdit={() => openModal("edit-shipping-address")}
             onShippingMethodEdit={() => openModal("edit-shipping")}
             onOrderLineRemove={id => orderLineDelete.mutate({ id })}
+            orderLineRemoveConfirmState={orderLineDelete.opts.status}
+            orderLineRemoveErrors={orderLineDelete.opts.data?.orderLineDelete?.errors ?? []}
             onOrderLineChange={(id, data) =>
               orderLineUpdate.mutate({
                 id,
@@ -257,8 +256,11 @@ export const OrderDraftDetails = ({
       <OrderShippingMethodEditDialog
         confirmButtonState={orderShippingMethodUpdate.opts.status}
         errors={orderShippingMethodUpdate.opts.data?.orderUpdateShipping.errors || []}
+        isClearable
         open={params.action === "edit-shipping"}
         shippingMethod={order?.shippingMethod?.id}
+        shippingMethodName={order?.shippingMethodName}
+        shippingPrice={order?.shippingPrice}
         shippingMethods={order?.shippingMethods}
         onClose={closeModal}
         onSubmit={variables =>
@@ -293,6 +295,23 @@ export const OrderDraftDetails = ({
           )
         }
       />
+      <OrderCustomerEditDialog
+        confirmButtonState={orderDraftUpdate.opts.status}
+        errors={
+          params.action === "change-customer"
+            ? orderDraftUpdate.opts.data?.draftOrderUpdate.errors || []
+            : []
+        }
+        open={params.action === "change-customer"}
+        order={order}
+        users={mapEdgesToItems(users?.data?.search)}
+        hasMore={users?.data?.search?.pageInfo?.hasNextPage || false}
+        loading={users.loading}
+        fetchUsers={searchUsers}
+        onFetchMore={loadMoreCustomers}
+        onCustomerEdit={handleCustomerChange}
+        onClose={closeModal}
+      />
       <OrderCustomerChangeDialog
         open={params.action === "customer-change"}
         onClose={closeModal}
@@ -302,6 +321,11 @@ export const OrderDraftDetails = ({
         open={params.action === "view-order-line-metadata"}
         onClose={closeModal}
         lineId={params.id}
+        orderId={id}
+      />
+      <OrderMetadataDialog
+        open={params.action === "view-order-metadata"}
+        onClose={closeModal}
         orderId={id}
       />
       <OrderAddressFields

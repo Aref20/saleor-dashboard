@@ -1,6 +1,6 @@
 import { TableCell } from "@material-ui/core";
 import { Button } from "@saleor/macaw-ui-next";
-import * as React from "react";
+import type * as React from "react";
 
 import { stopPropagation } from "../../misc";
 
@@ -18,7 +18,7 @@ const IconButtonTableCell = (props: IconButtonTableCellProps) => {
     <TableCell className={className}>
       <Button
         data-test-id="delete-button"
-        variant="secondary"
+        variant="tertiary"
         disabled={disabled}
         onClick={stopPropagation(onClick)}
         icon={children}

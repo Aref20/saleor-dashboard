@@ -6,21 +6,21 @@ import {
   readonlyTextCell,
   textCell,
 } from "@dashboard/components/Datagrid/customCells/cells";
-import { GetCellContentOpts } from "@dashboard/components/Datagrid/Datagrid";
-import { AvailableColumn } from "@dashboard/components/Datagrid/types";
-import { OrderChargeStatusEnum, OrderListQuery } from "@dashboard/graphql";
+import { type GetCellContentOpts } from "@dashboard/components/Datagrid/Datagrid";
+import { type AvailableColumn } from "@dashboard/components/Datagrid/types";
+import { OrderChargeStatusEnum, type OrderListQuery } from "@dashboard/graphql";
 import {
   getStatusColor,
   transformChargedStatus,
   transformOrderStatus,
   transformPaymentStatus,
 } from "@dashboard/misc";
-import { OrderListUrlSortField } from "@dashboard/orders/urls";
-import { RelayToFlat, Sort } from "@dashboard/types";
+import { type OrderListUrlSortField } from "@dashboard/orders/urls";
+import { type RelayToFlat, type Sort } from "@dashboard/types";
 import { getColumnSortDirectionIcon } from "@dashboard/utils/columns/getColumnSortDirectionIcon";
-import { GridCell, Item, TextCell } from "@glideapps/glide-data-grid";
-import { DefaultTheme, useTheme } from "@saleor/macaw-ui-next";
-import { IntlShape, useIntl } from "react-intl";
+import { type GridCell, type Item, type TextCell } from "@glideapps/glide-data-grid";
+import { type DefaultTheme, useTheme } from "@saleor/macaw-ui-next";
+import { type IntlShape, useIntl } from "react-intl";
 
 import { columnsMessages } from "./messages";
 
@@ -57,9 +57,16 @@ export const orderListStaticColumnAdapter = (
       width: 200,
     },
     {
+      id: "net",
+      title: intl.formatMessage(columnsMessages.net),
+      width: 150,
+      headerAlign: "right" as const,
+    },
+    {
       id: "total",
       title: intl.formatMessage(columnsMessages.total),
       width: 150,
+      headerAlign: "right" as const,
     },
     {
       id: "channel",
@@ -103,6 +110,8 @@ export const useGetCellContent = ({ columns, orders }: GetCellContentProps) => {
         return getPaymentCellContent(intl, theme, rowData);
       case "status":
         return getStatusCellContent(intl, theme, rowData);
+      case "net":
+        return getNetCellContent(rowData);
       case "total":
         return getTotalCellContent(rowData);
       case "channel":
@@ -181,6 +190,14 @@ export function getPaymentCellContent(
     });
 
     return pillCell(paymentStatus.localized, color, COMMON_CELL_PROPS);
+  }
+
+  return readonlyTextCell("-");
+}
+
+function getNetCellContent(rowData: RelayToFlat<OrderListQuery["orders"]>[number]) {
+  if (rowData?.subtotal?.net) {
+    return moneyCell(rowData.subtotal.net.amount, rowData.subtotal.net.currency, COMMON_CELL_PROPS);
   }
 
   return readonlyTextCell("-");

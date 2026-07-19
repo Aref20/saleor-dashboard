@@ -11,40 +11,41 @@ global.IntersectionObserver = jest.fn().mockImplementation(() => ({
   disconnect: jest.fn(),
 }));
 
-jest.mock("@dashboard/components/Combobox", () => ({
-  Combobox: ({ label, onChange, value, name, "data-test-id": testId }: any) => (
+jest.mock("@saleor/macaw-ui-next", () => ({
+  DynamicCombobox: ({
+    label,
+    onChange,
+    onInputValueChange,
+    onFocus,
+    options,
+    value,
+    "data-test-id": testId,
+  }: any) => (
     <div>
       <label>{label}</label>
       <input
         data-test-id={testId}
         data-testid={testId}
-        name={name}
-        value={value.value}
-        onChange={e => onChange({ target: { name, value: e.target.value } })}
+        onFocus={onFocus}
+        onChange={e => {
+          onInputValueChange?.(e.target.value);
+        }}
       />
+      {value ? <div data-test-id="selected-value">{value.value}</div> : null}
+      <ul data-test-id="options-list">
+        {(options || []).map((opt: any) => (
+          <li key={opt.value} data-test-id={`option-${opt.value}`} onClick={() => onChange?.(opt)}>
+            {opt.label}
+          </li>
+        ))}
+      </ul>
     </div>
   ),
 }));
 
-jest.mock("@dashboard/components/Form", () => ({
-  __esModule: true,
-  default: ({ children, initial }: any) => {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    const [data, setData] = useState(initial);
-    const change = (event: React.ChangeEvent<HTMLInputElement>) => {
-      setData({ ...data, [event.target.name]: event.target.value });
-    };
-
-    return <>{children({ change, data })}</>;
-  },
-}));
-
 const defaultProps = {
-  currentUser: { __typename: "User" as const, id: "user-1", email: "user@example.com" },
-  currentUserEmail: "user@example.com",
-  toggleEditMode: jest.fn(),
-  setUserDisplayName: jest.fn(),
-  userDisplayName: "user@example.com",
+  value: null,
+  onChange: jest.fn(),
   loading: false,
   hasMore: false,
   onFetchMore: jest.fn(),
@@ -53,6 +54,21 @@ const defaultProps = {
 const Wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <IntlProvider locale="en">{children}</IntlProvider>
 );
+
+const CustomerEditFormHarness = (
+  props: Partial<React.ComponentProps<typeof CustomerEditForm>> = {},
+) => {
+  const [value, setValue] = useState<React.ComponentProps<typeof CustomerEditForm>["value"]>(null);
+
+  return (
+    <CustomerEditForm
+      {...defaultProps}
+      {...props}
+      value={props.value ?? value}
+      onChange={props.onChange ?? setValue}
+    />
+  );
+};
 
 describe("CustomerEditForm", () => {
   beforeEach(() => {
@@ -72,93 +88,46 @@ describe("CustomerEditForm", () => {
     expect(screen.getByTestId("select-customer")).toBeInTheDocument();
   });
 
-  it("calls onCustomerEdit with email when email is entered", async () => {
-    // Arrange
-    const onCustomerEditMock = jest.fn();
-    const toggleEditModeMock = jest.fn();
-
-    // Act
+  it("updates selected value when an email option is chosen", async () => {
+    // Arrange // Act
     render(
       <Wrapper>
-        <CustomerEditForm
-          {...defaultProps}
-          onCustomerEdit={onCustomerEditMock}
-          toggleEditMode={toggleEditModeMock}
-        />
+        <CustomerEditFormHarness />
       </Wrapper>,
     );
 
-    const input = screen.getByTestId("select-customer");
+    fireEvent.change(screen.getByTestId("select-customer"), {
+      target: { value: "newemail@example.com" },
+    });
 
-    fireEvent.change(input, { target: { name: "query", value: "newemail@example.com" } });
+    await waitFor(() => {
+      expect(screen.getByTestId("option-newemail@example.com")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("option-newemail@example.com"));
 
     // Assert
-    await waitFor(() => {
-      expect(onCustomerEditMock).toHaveBeenCalledWith({
-        prevUser: "user-1",
-        prevUserEmail: "user@example.com",
-        userEmail: "newemail@example.com",
-      });
-      expect(toggleEditModeMock).toHaveBeenCalled();
-    });
+    expect(screen.getByTestId("selected-value")).toHaveTextContent("newemail@example.com");
   });
 
-  it("calls onCustomerEdit with user ID when non-email is entered", async () => {
+  it("updates selected value when an existing user is chosen", () => {
     // Arrange
-    const onCustomerEditMock = jest.fn();
-    const toggleEditModeMock = jest.fn();
+    const users = [
+      { id: "user-2", email: "user2@example.com" },
+      { id: "user-3", email: "user3@example.com" },
+    ] as any;
 
     // Act
     render(
       <Wrapper>
-        <CustomerEditForm
-          {...defaultProps}
-          onCustomerEdit={onCustomerEditMock}
-          toggleEditMode={toggleEditModeMock}
-        />
+        <CustomerEditFormHarness allUsers={users} />
       </Wrapper>,
     );
 
-    const input = screen.getByTestId("select-customer");
-
-    fireEvent.change(input, { target: { name: "query", value: "user-id-123" } });
+    fireEvent.click(screen.getByTestId("option-user-2"));
 
     // Assert
-    await waitFor(() => {
-      expect(onCustomerEditMock).toHaveBeenCalledWith({
-        prevUser: "user-1",
-        prevUserEmail: "user@example.com",
-        user: "user-id-123",
-      });
-      expect(toggleEditModeMock).toHaveBeenCalled();
-    });
-  });
-
-  it("does not call callbacks when value is empty", async () => {
-    // Arrange
-    const onCustomerEditMock = jest.fn();
-    const toggleEditModeMock = jest.fn();
-
-    // Act
-    render(
-      <Wrapper>
-        <CustomerEditForm
-          {...defaultProps}
-          onCustomerEdit={onCustomerEditMock}
-          toggleEditMode={toggleEditModeMock}
-        />
-      </Wrapper>,
-    );
-
-    const input = screen.getByTestId("select-customer");
-
-    fireEvent.change(input, { target: { name: "query", value: "" } });
-
-    // Assert
-    await waitFor(() => {
-      expect(onCustomerEditMock).not.toHaveBeenCalled();
-      expect(toggleEditModeMock).not.toHaveBeenCalled();
-    });
+    expect(screen.getByTestId("selected-value")).toHaveTextContent("user-2");
   });
 
   it("renders user choices when allUsers are provided", () => {
@@ -176,90 +145,55 @@ describe("CustomerEditForm", () => {
     );
 
     // Assert
-    expect(screen.getByTestId("select-customer")).toBeInTheDocument();
+    expect(screen.getByTestId("option-user-1")).toHaveTextContent("user1@example.com");
+    expect(screen.getByTestId("option-user-2")).toHaveTextContent("user2@example.com");
   });
 
-  it("passes fetch props correctly", () => {
+  it("shows 'Use email' option when input contains @ and no exact match", async () => {
     // Arrange
-    const fetchUsersMock = jest.fn();
-    const onFetchMoreMock = jest.fn();
+    const users = [{ id: "user-1", email: "existing@example.com" }] as any;
 
     // Act
     render(
       <Wrapper>
-        <CustomerEditForm
-          {...defaultProps}
-          fetchUsers={fetchUsersMock}
-          onFetchMore={onFetchMoreMock}
-          hasMore={true}
-          loading={true}
-        />
+        <CustomerEditForm {...defaultProps} allUsers={users} />
       </Wrapper>,
     );
 
-    // Assert
-    expect(screen.getByTestId("select-customer")).toBeInTheDocument();
-  });
-
-  it("handles null currentUserEmail correctly", async () => {
-    // Arrange
-    const onCustomerEditMock = jest.fn();
-    const toggleEditModeMock = jest.fn();
-
-    // Act
-    render(
-      <Wrapper>
-        <CustomerEditForm
-          {...defaultProps}
-          currentUserEmail={null}
-          onCustomerEdit={onCustomerEditMock}
-          toggleEditMode={toggleEditModeMock}
-        />
-      </Wrapper>,
-    );
-
-    const input = screen.getByTestId("select-customer");
-
-    fireEvent.change(input, { target: { name: "query", value: "newemail@example.com" } });
+    fireEvent.change(screen.getByTestId("select-customer"), {
+      target: { value: "new@example.com" },
+    });
 
     // Assert
     await waitFor(() => {
-      expect(onCustomerEditMock).toHaveBeenCalledWith({
-        prevUser: "user-1",
-        prevUserEmail: undefined,
-        userEmail: "newemail@example.com",
-      });
+      expect(screen.getByTestId("option-new@example.com")).toHaveTextContent(
+        "Use email: new@example.com",
+      );
     });
   });
 
-  it("handles null currentUser correctly", async () => {
+  it("does not show 'Use email' option when input exactly matches existing user", async () => {
     // Arrange
-    const onCustomerEditMock = jest.fn();
-    const toggleEditModeMock = jest.fn();
+    const users = [{ id: "user-1", email: "existing@example.com" }] as any;
 
     // Act
     render(
       <Wrapper>
-        <CustomerEditForm
-          {...defaultProps}
-          currentUser={null}
-          onCustomerEdit={onCustomerEditMock}
-          toggleEditMode={toggleEditModeMock}
-        />
+        <CustomerEditForm {...defaultProps} allUsers={users} />
       </Wrapper>,
     );
 
-    const input = screen.getByTestId("select-customer");
-
-    fireEvent.change(input, { target: { name: "query", value: "user-id-123" } });
+    fireEvent.change(screen.getByTestId("select-customer"), {
+      target: { value: "existing@example.com" },
+    });
 
     // Assert
     await waitFor(() => {
-      expect(onCustomerEditMock).toHaveBeenCalledWith({
-        prevUser: undefined,
-        prevUserEmail: "user@example.com",
-        user: "user-id-123",
-      });
+      const optionsList = screen.getByTestId("options-list");
+      const options = optionsList.querySelectorAll("li");
+
+      expect(options).toHaveLength(1);
+      expect(options[0]).toHaveTextContent("existing@example.com");
     });
   });
 });

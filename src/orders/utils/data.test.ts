@@ -1,33 +1,39 @@
 // @ts-strict-ignore
 import {
   FulfillmentStatus,
-  OrderDetailsFragment,
-  OrderDetailsWithMetadataFragment,
-  OrderDiscountFragment,
+  type OrderDetailsFragment,
+  type OrderDiscountFragment,
   OrderDiscountType,
-  OrderFulfillLineFragment,
-  OrderLineWithMetadataFragment,
-  OrderRefundDataQuery,
+  type OrderFulfillLineFragment,
+  type OrderLineFragment,
+  type OrderRefundDataQuery,
   OrderStatus,
   PaymentChargeStatusEnum,
 } from "@dashboard/graphql";
-import { FormsetData } from "@dashboard/hooks/useFormset";
+import { type FormsetData } from "@dashboard/hooks/useFormset";
+import { warehouseList } from "@dashboard/warehouses/fixtures";
 import { testIntlInstance } from "@test/intl";
 
-import { LineItemData } from "../components/OrderReturnPage/form";
-import { OrderRefundSharedType } from "../types";
+import { type LineItemData } from "../components/OrderReturnPage/form";
+import { type OrderRefundSharedType } from "../types";
 import {
   getAllFulfillmentLinesPriceSum,
   getAttributesCaption,
+  getDefaultFulfillWarehouse,
   getDiscountTypeLabel,
+  getOrderFulfillLineDisplayName,
+  getOrderFulfillStockFormsetLineId,
+  getOrderFulfillSubmitItems,
+  getOrderLineDisplayName,
   getPreviouslyRefundedPrice,
   getRefundedLinesPriceSum,
   getReplacedProductsAmount,
   getReturnSelectedProductsAmount,
   getWarehousesFromOrderLines,
+  isOpaqueGlobalId,
   mergeRepeatedOrderLines,
-  OrderLineWithStockWarehouses,
-  OrderWithTotalAndTotalCaptured,
+  type OrderLineWithStockWarehouses,
+  type OrderWithTotalAndTotalCaptured,
 } from "./data";
 
 const orderBase: OrderDetailsFragment = {
@@ -508,13 +514,11 @@ describe("Get get all fulfillment lines price sum", () => {
 });
 describe("Get the total value of all replaced products", () => {
   it("sums up correctly", () => {
-    const unfulfilledLines: OrderLineWithMetadataFragment[] = [
+    const unfulfilledLines: OrderLineFragment[] = [
       {
         id: "1",
         isShippingRequired: false,
         isGift: false,
-        metadata: [],
-        privateMetadata: [],
         allocations: [
           {
             id: "allocation_test_id",
@@ -531,8 +535,6 @@ describe("Get the total value of all replaced products", () => {
           id: "UHJvZHVjdFZhcmlhbnQ6MzE3",
           name: "Milk 1",
           quantityAvailable: 50,
-          metadata: [],
-          privateMetadata: [],
           preorder: null,
           __typename: "ProductVariant",
           product: {
@@ -576,10 +578,16 @@ describe("Get the total value of all replaced products", () => {
             __typename: "Money",
             amount: 159.42,
             currency: "USD",
+            fractionDigits: 2,
           },
           net: {
             __typename: "Money",
             amount: 159.42,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
             currency: "USD",
           },
         },
@@ -594,6 +602,29 @@ describe("Get the total value of all replaced products", () => {
           net: {
             __typename: "Money",
             amount: 79.71,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
+            currency: "USD",
+          },
+        },
+        undiscountedTotalPrice: {
+          __typename: "TaxedMoney",
+          gross: {
+            __typename: "Money",
+            amount: 159.42,
+            currency: "USD",
+          },
+          net: {
+            __typename: "Money",
+            amount: 159.42,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
             currency: "USD",
           },
         },
@@ -617,19 +648,26 @@ describe("Get the total value of all replaced products", () => {
             __typename: "Money",
           },
           __typename: "TaxedMoney",
+          tax: {
+            __typename: "Money",
+            amount: 0,
+            currency: "USD",
+          },
         },
         thumbnail: {
           url: "http://localhost:8000/media/__sized__/products/saleor-digital-03_2-thumbnail-255x255.png",
           __typename: "Image",
         },
+        discounts: [],
         __typename: "OrderLine",
+        taxRate: 0,
+        voucherCode: null,
+        taxClass: null,
       },
       {
         id: "2",
         isShippingRequired: false,
         isGift: false,
-        metadata: [],
-        privateMetadata: [],
         allocations: [
           {
             id: "allocation_test_id",
@@ -647,8 +685,6 @@ describe("Get the total value of all replaced products", () => {
           name: "Milk 1",
           quantityAvailable: 50,
           preorder: null,
-          metadata: [],
-          privateMetadata: [],
           stocks: [
             {
               id: "stock_test_id1",
@@ -691,10 +727,16 @@ describe("Get the total value of all replaced products", () => {
             __typename: "Money",
             amount: 797.1,
             currency: "USD",
+            fractionDigits: 2,
           },
           net: {
             __typename: "Money",
             amount: 797.1,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
             currency: "USD",
           },
         },
@@ -709,6 +751,29 @@ describe("Get the total value of all replaced products", () => {
           net: {
             __typename: "Money",
             amount: 79.71,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
+            currency: "USD",
+          },
+        },
+        undiscountedTotalPrice: {
+          __typename: "TaxedMoney",
+          gross: {
+            __typename: "Money",
+            amount: 797.1,
+            currency: "USD",
+          },
+          net: {
+            __typename: "Money",
+            amount: 797.1,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
             currency: "USD",
           },
         },
@@ -732,19 +797,26 @@ describe("Get the total value of all replaced products", () => {
             __typename: "Money",
           },
           __typename: "TaxedMoney",
+          tax: {
+            __typename: "Money",
+            amount: 0,
+            currency: "USD",
+          },
         },
         thumbnail: {
           url: "http://localhost:8000/media/__sized__/products/saleor-digital-03_2-thumbnail-255x255.png",
           __typename: "Image",
         },
+        discounts: [],
         __typename: "OrderLine",
+        taxRate: 0,
+        voucherCode: null,
+        taxClass: null,
       },
       {
         id: "3",
         isShippingRequired: true,
         isGift: false,
-        metadata: [],
-        privateMetadata: [],
         allocations: [
           {
             id: "allocation_test_id",
@@ -762,8 +834,6 @@ describe("Get the total value of all replaced products", () => {
           name: "Milk 2",
           quantityAvailable: 50,
           preorder: null,
-          metadata: [],
-          privateMetadata: [],
           stocks: [
             {
               id: "stock_test_id1",
@@ -806,10 +876,16 @@ describe("Get the total value of all replaced products", () => {
             __typename: "Money",
             amount: 478.26,
             currency: "USD",
+            fractionDigits: 2,
           },
           net: {
             __typename: "Money",
             amount: 478.26,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
             currency: "USD",
           },
         },
@@ -824,6 +900,29 @@ describe("Get the total value of all replaced products", () => {
           net: {
             __typename: "Money",
             amount: 79.71,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
+            currency: "USD",
+          },
+        },
+        undiscountedTotalPrice: {
+          __typename: "TaxedMoney",
+          gross: {
+            __typename: "Money",
+            amount: 478.26,
+            currency: "USD",
+          },
+          net: {
+            __typename: "Money",
+            amount: 478.26,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
             currency: "USD",
           },
         },
@@ -847,15 +946,24 @@ describe("Get the total value of all replaced products", () => {
             __typename: "Money",
           },
           __typename: "TaxedMoney",
+          tax: {
+            __typename: "Money",
+            amount: 0,
+            currency: "USD",
+          },
         },
         thumbnail: {
           url: "http://localhost:8000/media/__sized__/products/saleordemoproduct_cl_boot06_1-thumbnail-255x255.png",
           __typename: "Image",
         },
+        discounts: [],
         __typename: "OrderLine",
+        taxRate: 0,
+        voucherCode: null,
+        taxClass: null,
       },
     ];
-    const fulfilledLines: OrderDetailsWithMetadataFragment["fulfillments"][0]["lines"] = [
+    const fulfilledLines: OrderDetailsFragment["fulfillments"][0]["lines"] = [
       {
         id: "4",
         quantity: 1,
@@ -863,8 +971,6 @@ describe("Get the total value of all replaced products", () => {
           id: "T3JkZXJMaW5lOjQ1",
           isShippingRequired: false,
           isGift: false,
-          metadata: [],
-          privateMetadata: [],
           allocations: [
             {
               id: "allocation_test_id",
@@ -882,8 +988,6 @@ describe("Get the total value of all replaced products", () => {
             name: "Milk 1",
             quantityAvailable: 50,
             preorder: null,
-            metadata: [],
-            privateMetadata: [],
             stocks: [
               {
                 id: "stock_test_id1",
@@ -926,10 +1030,16 @@ describe("Get the total value of all replaced products", () => {
               __typename: "Money",
               amount: 1594.2,
               currency: "USD",
+              fractionDigits: 2,
             },
             net: {
               __typename: "Money",
               amount: 1594.2,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -944,6 +1054,29 @@ describe("Get the total value of all replaced products", () => {
             net: {
               __typename: "Money",
               amount: 79.71,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
+          },
+          undiscountedTotalPrice: {
+            __typename: "TaxedMoney",
+            gross: {
+              __typename: "Money",
+              amount: 1594.2,
+              currency: "USD",
+            },
+            net: {
+              __typename: "Money",
+              amount: 1594.2,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -967,13 +1100,24 @@ describe("Get the total value of all replaced products", () => {
               __typename: "Money",
             },
             __typename: "TaxedMoney",
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
           },
           thumbnail: {
             url: "http://localhost:8000/media/__sized__/products/saleor-digital-03_2-thumbnail-255x255.png",
             __typename: "Image",
           },
+          discounts: [],
           __typename: "OrderLine",
+          taxRate: 0,
+          voucherCode: null,
+          taxClass: null,
         },
+        reason: null,
+        reasonReference: null,
         __typename: "FulfillmentLine",
       },
       {
@@ -983,8 +1127,6 @@ describe("Get the total value of all replaced products", () => {
           id: "T3JkZXJMaW5lOjQ1",
           isShippingRequired: false,
           isGift: false,
-          metadata: [],
-          privateMetadata: [],
           allocations: [
             {
               id: "allocation_test_id",
@@ -1002,8 +1144,6 @@ describe("Get the total value of all replaced products", () => {
             name: "Milk 1",
             quantityAvailable: 50,
             preorder: null,
-            metadata: [],
-            privateMetadata: [],
             stocks: [
               {
                 id: "stock_test_id1",
@@ -1046,10 +1186,16 @@ describe("Get the total value of all replaced products", () => {
               __typename: "Money",
               amount: 1992.75,
               currency: "USD",
+              fractionDigits: 2,
             },
             net: {
               __typename: "Money",
               amount: 1992.75,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -1064,6 +1210,29 @@ describe("Get the total value of all replaced products", () => {
             net: {
               __typename: "Money",
               amount: 79.71,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
+          },
+          undiscountedTotalPrice: {
+            __typename: "TaxedMoney",
+            gross: {
+              __typename: "Money",
+              amount: 1992.75,
+              currency: "USD",
+            },
+            net: {
+              __typename: "Money",
+              amount: 1992.75,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -1087,13 +1256,24 @@ describe("Get the total value of all replaced products", () => {
               __typename: "Money",
             },
             __typename: "TaxedMoney",
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
           },
           thumbnail: {
             url: "http://localhost:8000/media/__sized__/products/saleor-digital-03_2-thumbnail-255x255.png",
             __typename: "Image",
           },
+          discounts: [],
           __typename: "OrderLine",
+          taxRate: 0,
+          voucherCode: null,
+          taxClass: null,
         },
+        reason: null,
+        reasonReference: null,
         __typename: "FulfillmentLine",
       },
       {
@@ -1103,8 +1283,6 @@ describe("Get the total value of all replaced products", () => {
           id: "T3JkZXJMaW5lOjQ3",
           isShippingRequired: true,
           isGift: false,
-          metadata: [],
-          privateMetadata: [],
           allocations: [
             {
               id: "allocation_test_id",
@@ -1122,8 +1300,6 @@ describe("Get the total value of all replaced products", () => {
             name: "Milk 2",
             quantityAvailable: 50,
             preorder: null,
-            metadata: [],
-            privateMetadata: [],
             stocks: [
               {
                 id: "stock_test_id1",
@@ -1166,10 +1342,16 @@ describe("Get the total value of all replaced products", () => {
               __typename: "Money",
               amount: 797.1,
               currency: "USD",
+              fractionDigits: 2,
             },
             net: {
               __typename: "Money",
               amount: 797.1,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -1184,6 +1366,29 @@ describe("Get the total value of all replaced products", () => {
             net: {
               __typename: "Money",
               amount: 79.71,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
+          },
+          undiscountedTotalPrice: {
+            __typename: "TaxedMoney",
+            gross: {
+              __typename: "Money",
+              amount: 797.1,
+              currency: "USD",
+            },
+            net: {
+              __typename: "Money",
+              amount: 797.1,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -1207,13 +1412,24 @@ describe("Get the total value of all replaced products", () => {
               __typename: "Money",
             },
             __typename: "TaxedMoney",
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
           },
           thumbnail: {
             url: "http://localhost:8000/media/__sized__/products/saleordemoproduct_cl_boot06_1-thumbnail-255x255.png",
             __typename: "Image",
           },
+          discounts: [],
           __typename: "OrderLine",
+          taxRate: 0,
+          voucherCode: null,
+          taxClass: null,
         },
+        reason: null,
+        reasonReference: null,
         __typename: "FulfillmentLine",
       },
       {
@@ -1223,8 +1439,6 @@ describe("Get the total value of all replaced products", () => {
           id: "T3JkZXJMaW5lOjQ1",
           isShippingRequired: false,
           isGift: false,
-          metadata: [],
-          privateMetadata: [],
           allocations: [
             {
               id: "allocation_test_id",
@@ -1242,8 +1456,6 @@ describe("Get the total value of all replaced products", () => {
             name: "Milk 3",
             quantityAvailable: 50,
             preorder: null,
-            metadata: [],
-            privateMetadata: [],
             stocks: [
               {
                 id: "stock_test_id1",
@@ -1286,10 +1498,16 @@ describe("Get the total value of all replaced products", () => {
               __typename: "Money",
               amount: 1594.2,
               currency: "USD",
+              fractionDigits: 2,
             },
             net: {
               __typename: "Money",
               amount: 1594.2,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -1304,6 +1522,29 @@ describe("Get the total value of all replaced products", () => {
             net: {
               __typename: "Money",
               amount: 79.71,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
+          },
+          undiscountedTotalPrice: {
+            __typename: "TaxedMoney",
+            gross: {
+              __typename: "Money",
+              amount: 1594.2,
+              currency: "USD",
+            },
+            net: {
+              __typename: "Money",
+              amount: 1594.2,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -1327,13 +1568,24 @@ describe("Get the total value of all replaced products", () => {
               __typename: "Money",
             },
             __typename: "TaxedMoney",
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
           },
           thumbnail: {
             url: "http://localhost:8000/media/__sized__/products/saleor-digital-03_2-thumbnail-255x255.png",
             __typename: "Image",
           },
+          discounts: [],
           __typename: "OrderLine",
+          taxRate: 0,
+          voucherCode: null,
+          taxClass: null,
         },
+        reason: null,
+        reasonReference: null,
         __typename: "FulfillmentLine",
       },
       {
@@ -1343,8 +1595,6 @@ describe("Get the total value of all replaced products", () => {
           id: "T3JkZXJMaW5lOjQ1",
           isShippingRequired: false,
           isGift: false,
-          metadata: [],
-          privateMetadata: [],
           allocations: [
             {
               id: "allocation_test_id",
@@ -1362,8 +1612,6 @@ describe("Get the total value of all replaced products", () => {
             name: "Milk 3",
             quantityAvailable: 50,
             preorder: null,
-            metadata: [],
-            privateMetadata: [],
             stocks: [
               {
                 id: "stock_test_id1",
@@ -1406,10 +1654,16 @@ describe("Get the total value of all replaced products", () => {
               __typename: "Money",
               amount: 1992.75,
               currency: "USD",
+              fractionDigits: 2,
             },
             net: {
               __typename: "Money",
               amount: 1992.75,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -1424,6 +1678,29 @@ describe("Get the total value of all replaced products", () => {
             net: {
               __typename: "Money",
               amount: 79.71,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
+          },
+          undiscountedTotalPrice: {
+            __typename: "TaxedMoney",
+            gross: {
+              __typename: "Money",
+              amount: 1992.75,
+              currency: "USD",
+            },
+            net: {
+              __typename: "Money",
+              amount: 1992.75,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -1447,13 +1724,24 @@ describe("Get the total value of all replaced products", () => {
               __typename: "Money",
             },
             __typename: "TaxedMoney",
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
           },
           thumbnail: {
             url: "http://localhost:8000/media/__sized__/products/saleor-digital-03_2-thumbnail-255x255.png",
             __typename: "Image",
           },
+          discounts: [],
           __typename: "OrderLine",
+          taxRate: 0,
+          voucherCode: null,
+          taxClass: null,
         },
+        reason: null,
+        reasonReference: null,
         __typename: "FulfillmentLine",
       },
     ];
@@ -1587,13 +1875,11 @@ describe("Get the total value of all replaced products", () => {
 });
 describe("Get the total value of all selected products", () => {
   it("sums up correctly", () => {
-    const unfulfilledLines: OrderLineWithMetadataFragment[] = [
+    const unfulfilledLines: OrderLineFragment[] = [
       {
         id: "1",
         isShippingRequired: false,
         isGift: false,
-        metadata: [],
-        privateMetadata: [],
         allocations: [
           {
             id: "allocation_test_id",
@@ -1611,8 +1897,6 @@ describe("Get the total value of all selected products", () => {
           name: "Digital Book",
           quantityAvailable: 50,
           preorder: null,
-          metadata: [],
-          privateMetadata: [],
           stocks: [
             {
               id: "stock_test_id1",
@@ -1655,10 +1939,16 @@ describe("Get the total value of all selected products", () => {
             __typename: "Money",
             amount: 159.42,
             currency: "USD",
+            fractionDigits: 2,
           },
           net: {
             __typename: "Money",
             amount: 159.42,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
             currency: "USD",
           },
         },
@@ -1673,6 +1963,29 @@ describe("Get the total value of all selected products", () => {
           net: {
             __typename: "Money",
             amount: 79.71,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
+            currency: "USD",
+          },
+        },
+        undiscountedTotalPrice: {
+          __typename: "TaxedMoney",
+          gross: {
+            __typename: "Money",
+            amount: 159.42,
+            currency: "USD",
+          },
+          net: {
+            __typename: "Money",
+            amount: 159.42,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
             currency: "USD",
           },
         },
@@ -1696,19 +2009,26 @@ describe("Get the total value of all selected products", () => {
             __typename: "Money",
           },
           __typename: "TaxedMoney",
+          tax: {
+            __typename: "Money",
+            amount: 0,
+            currency: "USD",
+          },
         },
         thumbnail: {
           url: "http://localhost:8000/media/__sized__/products/saleor-digital-03_2-thumbnail-255x255.png",
           __typename: "Image",
         },
+        discounts: [],
         __typename: "OrderLine",
+        taxRate: 0,
+        voucherCode: null,
+        taxClass: null,
       },
       {
         id: "2",
         isShippingRequired: false,
         isGift: false,
-        metadata: [],
-        privateMetadata: [],
         allocations: [
           {
             id: "allocation_test_id",
@@ -1726,8 +2046,6 @@ describe("Get the total value of all selected products", () => {
           name: "Digital Book",
           quantityAvailable: 50,
           preorder: null,
-          metadata: [],
-          privateMetadata: [],
           stocks: [
             {
               id: "stock_test_id1",
@@ -1770,10 +2088,16 @@ describe("Get the total value of all selected products", () => {
             __typename: "Money",
             amount: 797.1,
             currency: "USD",
+            fractionDigits: 2,
           },
           net: {
             __typename: "Money",
             amount: 797.1,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
             currency: "USD",
           },
         },
@@ -1788,6 +2112,29 @@ describe("Get the total value of all selected products", () => {
           net: {
             __typename: "Money",
             amount: 79.71,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
+            currency: "USD",
+          },
+        },
+        undiscountedTotalPrice: {
+          __typename: "TaxedMoney",
+          gross: {
+            __typename: "Money",
+            amount: 797.1,
+            currency: "USD",
+          },
+          net: {
+            __typename: "Money",
+            amount: 797.1,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
             currency: "USD",
           },
         },
@@ -1811,19 +2158,26 @@ describe("Get the total value of all selected products", () => {
             __typename: "Money",
           },
           __typename: "TaxedMoney",
+          tax: {
+            __typename: "Money",
+            amount: 0,
+            currency: "USD",
+          },
         },
         thumbnail: {
           url: "http://localhost:8000/media/__sized__/products/saleor-digital-03_2-thumbnail-255x255.png",
           __typename: "Image",
         },
+        discounts: [],
         __typename: "OrderLine",
+        taxRate: 0,
+        voucherCode: null,
+        taxClass: null,
       },
       {
         id: "3",
         isShippingRequired: true,
         isGift: false,
-        metadata: [],
-        privateMetadata: [],
         allocations: [
           {
             id: "allocation_test_id",
@@ -1841,8 +2195,6 @@ describe("Get the total value of all selected products", () => {
           name: "Digital Book",
           quantityAvailable: 50,
           preorder: null,
-          metadata: [],
-          privateMetadata: [],
           stocks: [
             {
               id: "stock_test_id1",
@@ -1885,10 +2237,16 @@ describe("Get the total value of all selected products", () => {
             __typename: "Money",
             amount: 478.26,
             currency: "USD",
+            fractionDigits: 2,
           },
           net: {
             __typename: "Money",
             amount: 478.26,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
             currency: "USD",
           },
         },
@@ -1903,6 +2261,29 @@ describe("Get the total value of all selected products", () => {
           net: {
             __typename: "Money",
             amount: 79.71,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
+            currency: "USD",
+          },
+        },
+        undiscountedTotalPrice: {
+          __typename: "TaxedMoney",
+          gross: {
+            __typename: "Money",
+            amount: 478.26,
+            currency: "USD",
+          },
+          net: {
+            __typename: "Money",
+            amount: 478.26,
+            currency: "USD",
+          },
+          tax: {
+            __typename: "Money",
+            amount: 0,
             currency: "USD",
           },
         },
@@ -1926,15 +2307,24 @@ describe("Get the total value of all selected products", () => {
             __typename: "Money",
           },
           __typename: "TaxedMoney",
+          tax: {
+            __typename: "Money",
+            amount: 0,
+            currency: "USD",
+          },
         },
         thumbnail: {
           url: "http://localhost:8000/media/__sized__/products/saleordemoproduct_cl_boot06_1-thumbnail-255x255.png",
           __typename: "Image",
         },
+        discounts: [],
         __typename: "OrderLine",
+        taxRate: 0,
+        voucherCode: null,
+        taxClass: null,
       },
     ];
-    const fulfilledLines: OrderDetailsWithMetadataFragment["fulfillments"][0]["lines"] = [
+    const fulfilledLines: OrderDetailsFragment["fulfillments"][0]["lines"] = [
       {
         id: "4",
         quantity: 1,
@@ -1942,8 +2332,6 @@ describe("Get the total value of all selected products", () => {
           id: "T3JkZXJMaW5lOjQ1",
           isShippingRequired: false,
           isGift: false,
-          metadata: [],
-          privateMetadata: [],
           allocations: [
             {
               id: "allocation_test_id",
@@ -1961,8 +2349,6 @@ describe("Get the total value of all selected products", () => {
             name: "Digital Book",
             quantityAvailable: 50,
             preorder: null,
-            metadata: [],
-            privateMetadata: [],
             stocks: [
               {
                 id: "stock_test_id1",
@@ -2005,10 +2391,16 @@ describe("Get the total value of all selected products", () => {
               __typename: "Money",
               amount: 1594.2,
               currency: "USD",
+              fractionDigits: 2,
             },
             net: {
               __typename: "Money",
               amount: 1594.2,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -2023,6 +2415,29 @@ describe("Get the total value of all selected products", () => {
             net: {
               __typename: "Money",
               amount: 79.71,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
+          },
+          undiscountedTotalPrice: {
+            __typename: "TaxedMoney",
+            gross: {
+              __typename: "Money",
+              amount: 1594.2,
+              currency: "USD",
+            },
+            net: {
+              __typename: "Money",
+              amount: 1594.2,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -2046,13 +2461,24 @@ describe("Get the total value of all selected products", () => {
               __typename: "Money",
             },
             __typename: "TaxedMoney",
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
           },
           thumbnail: {
             url: "http://localhost:8000/media/__sized__/products/saleor-digital-03_2-thumbnail-255x255.png",
             __typename: "Image",
           },
+          discounts: [],
           __typename: "OrderLine",
+          taxRate: 0,
+          voucherCode: null,
+          taxClass: null,
         },
+        reason: null,
+        reasonReference: null,
         __typename: "FulfillmentLine",
       },
       {
@@ -2062,8 +2488,6 @@ describe("Get the total value of all selected products", () => {
           id: "T3JkZXJMaW5lOjQ1",
           isShippingRequired: false,
           isGift: false,
-          metadata: [],
-          privateMetadata: [],
           allocations: [
             {
               id: "allocation_test_id",
@@ -2080,8 +2504,6 @@ describe("Get the total value of all selected products", () => {
             id: "UHJvZHVjdFZhcmlhbnQ6MzE3",
             name: "Digital Book",
             quantityAvailable: 50,
-            metadata: [],
-            privateMetadata: [],
             preorder: null,
             stocks: [
               {
@@ -2125,10 +2547,16 @@ describe("Get the total value of all selected products", () => {
               __typename: "Money",
               amount: 1992.75,
               currency: "USD",
+              fractionDigits: 2,
             },
             net: {
               __typename: "Money",
               amount: 1992.75,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -2143,6 +2571,29 @@ describe("Get the total value of all selected products", () => {
             net: {
               __typename: "Money",
               amount: 79.71,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
+          },
+          undiscountedTotalPrice: {
+            __typename: "TaxedMoney",
+            gross: {
+              __typename: "Money",
+              amount: 1992.75,
+              currency: "USD",
+            },
+            net: {
+              __typename: "Money",
+              amount: 1992.75,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -2166,13 +2617,24 @@ describe("Get the total value of all selected products", () => {
               __typename: "Money",
             },
             __typename: "TaxedMoney",
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
           },
           thumbnail: {
             url: "http://localhost:8000/media/__sized__/products/saleor-digital-03_2-thumbnail-255x255.png",
             __typename: "Image",
           },
+          discounts: [],
           __typename: "OrderLine",
+          taxRate: 0,
+          voucherCode: null,
+          taxClass: null,
         },
+        reason: null,
+        reasonReference: null,
         __typename: "FulfillmentLine",
       },
       {
@@ -2182,8 +2644,6 @@ describe("Get the total value of all selected products", () => {
           id: "T3JkZXJMaW5lOjQ3",
           isShippingRequired: true,
           isGift: false,
-          metadata: [],
-          privateMetadata: [],
           allocations: [
             {
               id: "allocation_test_id",
@@ -2201,8 +2661,6 @@ describe("Get the total value of all selected products", () => {
             name: "Digital Book",
             quantityAvailable: 50,
             preorder: null,
-            metadata: [],
-            privateMetadata: [],
             stocks: [
               {
                 id: "stock_test_id1",
@@ -2245,10 +2703,16 @@ describe("Get the total value of all selected products", () => {
               __typename: "Money",
               amount: 797.1,
               currency: "USD",
+              fractionDigits: 2,
             },
             net: {
               __typename: "Money",
               amount: 797.1,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -2263,6 +2727,29 @@ describe("Get the total value of all selected products", () => {
             net: {
               __typename: "Money",
               amount: 79.71,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
+          },
+          undiscountedTotalPrice: {
+            __typename: "TaxedMoney",
+            gross: {
+              __typename: "Money",
+              amount: 797.1,
+              currency: "USD",
+            },
+            net: {
+              __typename: "Money",
+              amount: 797.1,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -2286,13 +2773,24 @@ describe("Get the total value of all selected products", () => {
               __typename: "Money",
             },
             __typename: "TaxedMoney",
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
           },
           thumbnail: {
             url: "http://localhost:8000/media/__sized__/products/saleordemoproduct_cl_boot06_1-thumbnail-255x255.png",
             __typename: "Image",
           },
+          discounts: [],
           __typename: "OrderLine",
+          taxRate: 0,
+          voucherCode: null,
+          taxClass: null,
         },
+        reason: null,
+        reasonReference: null,
         __typename: "FulfillmentLine",
       },
     ];
@@ -2416,7 +2914,7 @@ describe("Get the total value of all selected products", () => {
 });
 describe("Merge repeated order lines of fulfillment lines", () => {
   it("is able to merge repeated order lines and sum their quantities", () => {
-    const lines: OrderDetailsWithMetadataFragment["fulfillments"][0]["lines"] = [
+    const lines: OrderDetailsFragment["fulfillments"][0]["lines"] = [
       {
         id: "RnVsZmlsbG1lbnRMaW5lOjMx",
         quantity: 1,
@@ -2424,8 +2922,6 @@ describe("Merge repeated order lines of fulfillment lines", () => {
           id: "T3JkZXJMaW5lOjQ1",
           isShippingRequired: false,
           isGift: false,
-          metadata: [],
-          privateMetadata: [],
           allocations: [
             {
               id: "allocation_test_id",
@@ -2443,8 +2939,6 @@ describe("Merge repeated order lines of fulfillment lines", () => {
             name: "Saleor Demo Product",
             quantityAvailable: 50,
             preorder: null,
-            metadata: [],
-            privateMetadata: [],
             stocks: [
               {
                 id: "stock_test_id1",
@@ -2487,10 +2981,16 @@ describe("Merge repeated order lines of fulfillment lines", () => {
               __typename: "Money",
               amount: 159.42,
               currency: "USD",
+              fractionDigits: 2,
             },
             net: {
               __typename: "Money",
               amount: 159.42,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -2505,6 +3005,29 @@ describe("Merge repeated order lines of fulfillment lines", () => {
             net: {
               __typename: "Money",
               amount: 79.71,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
+          },
+          undiscountedTotalPrice: {
+            __typename: "TaxedMoney",
+            gross: {
+              __typename: "Money",
+              amount: 159.42,
+              currency: "USD",
+            },
+            net: {
+              __typename: "Money",
+              amount: 159.42,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -2528,13 +3051,24 @@ describe("Merge repeated order lines of fulfillment lines", () => {
               __typename: "Money",
             },
             __typename: "TaxedMoney",
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
           },
           thumbnail: {
             url: "http://localhost:8000/media/__sized__/products/saleor-digital-03_2-thumbnail-255x255.png",
             __typename: "Image",
           },
+          discounts: [],
           __typename: "OrderLine",
+          taxRate: 0,
+          voucherCode: null,
+          taxClass: null,
         },
+        reason: null,
+        reasonReference: null,
         __typename: "FulfillmentLine",
       },
       {
@@ -2544,8 +3078,6 @@ describe("Merge repeated order lines of fulfillment lines", () => {
           id: "T3JkZXJMaW5lOjQ1",
           isShippingRequired: false,
           isGift: false,
-          metadata: [],
-          privateMetadata: [],
           allocations: [
             {
               id: "allocation_test_id",
@@ -2563,8 +3095,6 @@ describe("Merge repeated order lines of fulfillment lines", () => {
             name: "Saleor Demo Product",
             quantityAvailable: 50,
             preorder: null,
-            metadata: [],
-            privateMetadata: [],
             stocks: [
               {
                 id: "stock_test_id1",
@@ -2607,10 +3137,16 @@ describe("Merge repeated order lines of fulfillment lines", () => {
               __typename: "Money",
               amount: 159.42,
               currency: "USD",
+              fractionDigits: 2,
             },
             net: {
               __typename: "Money",
               amount: 159.42,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -2625,6 +3161,29 @@ describe("Merge repeated order lines of fulfillment lines", () => {
             net: {
               __typename: "Money",
               amount: 79.71,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
+          },
+          undiscountedTotalPrice: {
+            __typename: "TaxedMoney",
+            gross: {
+              __typename: "Money",
+              amount: 159.42,
+              currency: "USD",
+            },
+            net: {
+              __typename: "Money",
+              amount: 159.42,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -2648,13 +3207,24 @@ describe("Merge repeated order lines of fulfillment lines", () => {
               __typename: "Money",
             },
             __typename: "TaxedMoney",
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
           },
           thumbnail: {
             url: "http://localhost:8000/media/__sized__/products/saleor-digital-03_2-thumbnail-255x255.png",
             __typename: "Image",
           },
+          discounts: [],
           __typename: "OrderLine",
+          taxRate: 0,
+          voucherCode: null,
+          taxClass: null,
         },
+        reason: null,
+        reasonReference: null,
         __typename: "FulfillmentLine",
       },
       {
@@ -2664,8 +3234,6 @@ describe("Merge repeated order lines of fulfillment lines", () => {
           id: "T3JkZXJMaW5lOjQ3",
           isShippingRequired: true,
           isGift: false,
-          metadata: [],
-          privateMetadata: [],
           allocations: [
             {
               id: "allocation_test_id",
@@ -2683,8 +3251,6 @@ describe("Merge repeated order lines of fulfillment lines", () => {
             name: "Saleor Demo Product",
             quantityAvailable: 50,
             preorder: null,
-            metadata: [],
-            privateMetadata: [],
             stocks: [
               {
                 id: "stock_test_id1",
@@ -2727,10 +3293,16 @@ describe("Merge repeated order lines of fulfillment lines", () => {
               __typename: "Money",
               amount: 239.13,
               currency: "USD",
+              fractionDigits: 2,
             },
             net: {
               __typename: "Money",
               amount: 239.13,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -2745,6 +3317,29 @@ describe("Merge repeated order lines of fulfillment lines", () => {
             net: {
               __typename: "Money",
               amount: 79.71,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
+          },
+          undiscountedTotalPrice: {
+            __typename: "TaxedMoney",
+            gross: {
+              __typename: "Money",
+              amount: 239.13,
+              currency: "USD",
+            },
+            net: {
+              __typename: "Money",
+              amount: 239.13,
+              currency: "USD",
+            },
+            tax: {
+              __typename: "Money",
+              amount: 0,
               currency: "USD",
             },
           },
@@ -2768,13 +3363,24 @@ describe("Merge repeated order lines of fulfillment lines", () => {
               __typename: "Money",
             },
             __typename: "TaxedMoney",
+            tax: {
+              __typename: "Money",
+              amount: 0,
+              currency: "USD",
+            },
           },
           thumbnail: {
             url: "http://localhost:8000/media/__sized__/products/saleordemoproduct_cl_boot06_1-thumbnail-255x255.png",
             __typename: "Image",
           },
+          discounts: [],
           __typename: "OrderLine",
+          taxRate: 0,
+          voucherCode: null,
+          taxClass: null,
         },
+        reason: null,
+        reasonReference: null,
         __typename: "FulfillmentLine",
       },
     ];
@@ -2943,5 +3549,201 @@ describe("getAttributesCaption", () => {
 
     // Assert
     expect(result).toBe("");
+  });
+});
+
+describe("getDefaultFulfillWarehouse", () => {
+  it("prefers the warehouse from the highest quantity allocation", () => {
+    // Arrange
+    const line = {
+      allocations: [
+        {
+          quantity: 2,
+          warehouse: { id: "warehouse-low", name: "Low stock warehouse" },
+        },
+        {
+          quantity: 5,
+          warehouse: { id: "warehouse-high", name: "Allocated warehouse" },
+        },
+      ],
+      variant: { stocks: [] },
+    } as Parameters<typeof getDefaultFulfillWarehouse>[0];
+
+    // Act // Assert
+    expect(getDefaultFulfillWarehouse(line)?.id).toBe("warehouse-high");
+  });
+
+  it("falls back to the warehouse with the most available stock when there is no allocation", () => {
+    // Arrange
+    const line = {
+      allocations: [],
+      variant: {
+        stocks: [
+          {
+            quantity: 10,
+            quantityAllocated: 0,
+            warehouse: { id: "warehouse-a", name: "Warehouse A" },
+          },
+          {
+            quantity: 50,
+            quantityAllocated: 0,
+            warehouse: { id: "warehouse-b", name: "Warehouse B" },
+          },
+        ],
+      },
+    } as Parameters<typeof getDefaultFulfillWarehouse>[0];
+
+    // Act // Assert
+    expect(getDefaultFulfillWarehouse(line)?.id).toBe("warehouse-b");
+  });
+});
+
+describe("getOrderFulfillSubmitItems", () => {
+  it("returns only lines with positive quantity and assigned warehouse", () => {
+    // Arrange
+    const formsetData = [
+      {
+        id: "line-1",
+        value: [{ quantity: 2, warehouse: warehouseList[0] }],
+      },
+      {
+        id: "line-2",
+        value: [{ quantity: 0, warehouse: undefined }],
+      },
+      {
+        id: "line-3",
+        value: [{ quantity: 1, warehouse: undefined }],
+      },
+    ];
+
+    // Act
+    const result = getOrderFulfillSubmitItems(formsetData);
+
+    // Assert
+    expect(result).toEqual([
+      {
+        id: "line-1",
+        value: [{ quantity: 2, warehouse: warehouseList[0].id }],
+      },
+    ]);
+  });
+
+  it("skips preorder lines without stock allocations", () => {
+    // Arrange
+    const formsetData = [
+      {
+        id: "line-1",
+        value: null,
+      },
+      {
+        id: "line-2",
+        value: [{ quantity: 1, warehouse: warehouseList[1] }],
+      },
+    ];
+
+    // Act
+    const result = getOrderFulfillSubmitItems(formsetData);
+
+    // Assert
+    expect(result).toEqual([
+      {
+        id: "line-2",
+        value: [{ quantity: 1, warehouse: warehouseList[1].id }],
+      },
+    ]);
+  });
+});
+
+describe("getOrderFulfillStockFormsetLineId", () => {
+  it("returns order line id for fulfillment lines", () => {
+    // Arrange
+    const fulfillmentLine = {
+      id: "FulfillmentLine:1",
+      orderLine: { id: "OrderLine:1" },
+    } as Parameters<typeof getOrderFulfillStockFormsetLineId>[0];
+
+    // Act // Assert
+    expect(getOrderFulfillStockFormsetLineId(fulfillmentLine)).toBe("OrderLine:1");
+  });
+
+  it("returns line id for order fulfill lines", () => {
+    // Arrange
+    const orderLine = { id: "OrderLine:2" } as Parameters<
+      typeof getOrderFulfillStockFormsetLineId
+    >[0];
+
+    // Act // Assert
+    expect(getOrderFulfillStockFormsetLineId(orderLine)).toBe("OrderLine:2");
+  });
+});
+
+describe("isOpaqueGlobalId", () => {
+  it("detects base64-encoded Saleor global IDs", () => {
+    // Arrange // Act // Assert
+    expect(isOpaqueGlobalId("UHJvZHVjdFZHcmlhbnQ6Mzk5")).toBe(true);
+    expect(isOpaqueGlobalId("White Parrot Cushion")).toBe(false);
+  });
+});
+
+describe("getOrderFulfillLineDisplayName", () => {
+  it("uses attribute captions like the fulfill table", () => {
+    // Arrange
+    const line: Pick<OrderFulfillLineFragment, "productName" | "variant"> = {
+      productName: "White Parrot Cushion",
+      variant: {
+        name: "UHJvZHVjdFZHcmlhbnQ6Mzk5",
+        attributes: [
+          {
+            values: [{ name: "Standard" }],
+          },
+        ],
+      } as OrderFulfillLineFragment["variant"],
+    };
+
+    // Act
+    const displayName = getOrderFulfillLineDisplayName(line);
+
+    // Assert
+    expect(displayName).toBe("White Parrot Cushion / Standard");
+  });
+
+  it("falls back to product name when variant name is an opaque global id", () => {
+    // Arrange
+    const line: Pick<OrderFulfillLineFragment, "productName" | "variant"> = {
+      productName: "White Parrot Cushion",
+      variant: {
+        name: "UHJvZHVjdFZHcmlhbnQ6Mzk5",
+        attributes: [],
+      } as OrderFulfillLineFragment["variant"],
+    };
+
+    // Act // Assert
+    expect(getOrderFulfillLineDisplayName(line)).toBe("White Parrot Cushion");
+  });
+});
+
+describe("getOrderLineDisplayName", () => {
+  it("prefers variantName for order detail lines", () => {
+    // Arrange // Act
+    const displayName = getOrderLineDisplayName({
+      productName: "White Parrot Cushion",
+      variantName: "Standard",
+      variant: { name: "UHJvZHVjdFZHcmlhbnQ6Mzk5" },
+    });
+
+    // Assert
+    expect(displayName).toBe("White Parrot Cushion / Standard");
+  });
+
+  it("ignores opaque global IDs in variantName and variant.name", () => {
+    // Arrange // Act
+    const displayName = getOrderLineDisplayName({
+      productName: "White Parrot Cushion",
+      variantName: "UHJvZHVjdFZHcmlhbnQ6Mzk5",
+      variant: { name: "UHJvZHVjdFZHcmlhbnQ6Mzk5" },
+    });
+
+    // Assert
+    expect(displayName).toBe("White Parrot Cushion");
   });
 });

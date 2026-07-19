@@ -1,6 +1,6 @@
-import { FetchResult, MutationFunction, MutationResult } from "@apollo/client";
+import { type FetchResult, type MutationFunction, type MutationResult } from "@apollo/client";
 import {
-  AddressInput,
+  type AddressInput,
   CountryCode,
   OrderChargeStatusEnum,
   OrderStatus,
@@ -8,25 +8,25 @@ import {
   PaymentChargeStatusEnum,
 } from "@dashboard/graphql";
 import {
-  MutationResultAdditionalProps,
-  Node,
-  PartialMutationProviderOutput,
-  SlugNode,
+  type MutationResultAdditionalProps,
+  type Node,
+  type PartialMutationProviderOutput,
+  type SlugNode,
   StatusType,
-  UserError,
+  type UserError,
 } from "@dashboard/types";
-import { DefaultTheme, ThemeTokensValues } from "@saleor/macaw-ui-next";
+import { type DefaultTheme, type ThemeTokensValues } from "@saleor/macaw-ui-next";
 import Fuse from "fuse.js";
 import moment from "moment-timezone";
-import { IntlShape } from "react-intl";
+import { type IntlShape } from "react-intl";
 
-import { ConfirmButtonTransitionState } from "./components/ConfirmButton";
+import { type ConfirmButtonTransitionState } from "./components/ConfirmButton";
 import {
   hueToPillColorDark,
   hueToPillColorLight,
 } from "./components/Datagrid/customCells/PillCell";
-import { DotStatus } from "./components/StatusDot/StatusDot";
-import { AddressType, AddressTypeInput } from "./customers/types";
+import { type DotStatus } from "./components/StatusDot/StatusDot";
+import { type AddressType, type AddressTypeInput } from "./customers/types";
 import {
   commonStatusMessages,
   errorMessages,
@@ -293,7 +293,16 @@ export function getMutationStatus<TData extends Record<string, SaleorMutationRes
 ): ConfirmButtonTransitionState {
   const errors = getMutationErrors(opts);
 
-  return getMutationState(opts.called, opts.loading, errors);
+  // Also check for Apollo errors (network errors, GraphQL execution errors)
+  // These are stored in opts.error, not in the mutation response data
+  const hasApolloError = !!opts.error;
+
+  return getMutationState(
+    opts.called,
+    opts.loading,
+    errors,
+    hasApolloError ? [{ error: opts.error }] : [],
+  );
 }
 
 export function getMutationProviderData<TData extends object, TVariables extends object>(

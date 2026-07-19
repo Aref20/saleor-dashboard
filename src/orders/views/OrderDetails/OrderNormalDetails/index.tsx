@@ -1,35 +1,33 @@
 // @ts-strict-ignore
-import { FetchResult } from "@apollo/client";
+import { type FetchResult } from "@apollo/client";
+import { type ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
 import { WindowTitle } from "@dashboard/components/WindowTitle";
 import {
-  CreateManualTransactionCaptureMutation,
-  CreateManualTransactionCaptureMutationVariables,
-  FulfillmentFragment,
+  type CreateManualTransactionCaptureMutation,
+  type CreateManualTransactionCaptureMutationVariables,
+  type FulfillmentFragment,
   FulfillmentStatus,
-  OrderDetailsWithMetadataQueryResult,
-  OrderFulfillmentApproveMutation,
-  OrderFulfillmentApproveMutationVariables,
-  OrderNoteUpdateMutation,
-  OrderNoteUpdateMutationVariables,
-  OrderTransactionRequestActionMutation,
-  OrderTransactionRequestActionMutationVariables,
-  OrderUpdateMutation,
-  OrderUpdateMutationVariables,
+  type OrderDetailsQueryResult,
+  OrderErrorCode,
+  type OrderFulfillmentApproveMutation,
+  type OrderFulfillmentApproveMutationVariables,
+  type OrderNoteUpdateMutation,
+  type OrderNoteUpdateMutationVariables,
+  type OrderTransactionRequestActionMutation,
+  type OrderTransactionRequestActionMutationVariables,
+  type OrderUpdateMutation,
+  type OrderUpdateMutationVariables,
+  TransactionActionEnum,
   useCustomerAddressesQuery,
   useWarehouseListQuery,
 } from "@dashboard/graphql";
 import useNavigator from "@dashboard/hooks/useNavigator";
-import {
-  extractMutationErrors,
-  getById,
-  getMutationState,
-  getStringOrPlaceholder,
-} from "@dashboard/misc";
-import OrderCannotCancelOrderDialog from "@dashboard/orders/components/OrderCannotCancelOrderDialog";
-import { OrderCustomerAddressesEditDialogOutput } from "@dashboard/orders/components/OrderCustomerAddressesEditDialog/types";
-import OrderFulfillmentApproveDialog from "@dashboard/orders/components/OrderFulfillmentApproveDialog";
+import { extractMutationErrors, getById, getStringOrPlaceholder } from "@dashboard/misc";
+import { OrderCannotCancelOrderDialog } from "@dashboard/orders/components/OrderCannotCancelOrderDialog/OrderCannotCancelOrderDialog";
+import { type OrderCustomerAddressesEditDialogOutput } from "@dashboard/orders/components/OrderCustomerAddressesEditDialog/types";
+import { OrderFulfillmentApproveDialog } from "@dashboard/orders/components/OrderFulfillmentApproveDialog/OrderFulfillmentApproveDialog";
 import { OrderFulfillmentMetadataDialog } from "@dashboard/orders/components/OrderFulfillmentMetadataDialog/OrderFulfillmentMetadataDialog";
-import OrderFulfillStockExceededDialog from "@dashboard/orders/components/OrderFulfillStockExceededDialog";
+import { OrderFulfillStockExceededDialog } from "@dashboard/orders/components/OrderFulfillStockExceededDialog/OrderFulfillStockExceededDialog";
 import OrderInvoiceEmailSendDialog from "@dashboard/orders/components/OrderInvoiceEmailSendDialog";
 import { OrderLineMetadataDialog } from "@dashboard/orders/components/OrderLineMetadataDialog/OrderLineMetadataDialog";
 import { OrderManualTransactionDialog } from "@dashboard/orders/components/OrderManualTransactionDialog";
@@ -40,40 +38,42 @@ import {
   isAnyAddressEditModalOpen,
   transformFuflillmentLinesToStockFormsetData,
 } from "@dashboard/orders/utils/data";
-import { PartialMutationProviderOutput } from "@dashboard/types";
+import { getOrderRefundNavigation } from "@dashboard/orders/utils/getOrderRefundNavigation";
+import { type PartialMutationProviderOutput } from "@dashboard/types";
 import {
-  CloseModalFunction,
-  OpenModalFunction,
+  type CloseModalFunction,
+  type OpenModalFunction,
 } from "@dashboard/utils/handlers/dialogActionHandlers";
 import { mapEdgesToItems } from "@dashboard/utils/maps";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 
 import { customerUrl } from "../../../../customers/urls";
 import { productUrl } from "../../../../products/urls";
 import OrderAddressFields from "../../../components/OrderAddressFields/OrderAddressFields";
-import OrderCancelDialog from "../../../components/OrderCancelDialog";
+import { OrderCancelDialog } from "../../../components/OrderCancelDialog";
+import { OrderCaptureDialog } from "../../../components/OrderCaptureDialog/OrderCaptureDialog";
 import OrderDetailsPage from "../../../components/OrderDetailsPage/OrderDetailsPage";
 import OrderFulfillmentCancelDialog from "../../../components/OrderFulfillmentCancelDialog";
-import OrderFulfillmentTrackingDialog from "../../../components/OrderFulfillmentTrackingDialog";
-import OrderMarkAsPaidDialog from "../../../components/OrderMarkAsPaidDialog/OrderMarkAsPaidDialog";
-import OrderPaymentDialog from "../../../components/OrderPaymentDialog";
+import { OrderFulfillmentTrackingDialog } from "../../../components/OrderFulfillmentTrackingDialog/OrderFulfillmentTrackingDialog";
+import { OrderMarkAsPaidDialog } from "../../../components/OrderMarkAsPaidDialog/OrderMarkAsPaidDialog";
 import OrderPaymentVoidDialog from "../../../components/OrderPaymentVoidDialog";
 import {
+  orderDetailsUrl,
   orderFulfillUrl,
   orderManualTransactionRefundUrl,
-  orderPaymentRefundUrl,
   orderReturnUrl,
-  orderTransactionRefundUrl,
   orderUrl,
-  OrderUrlDialog,
-  OrderUrlQueryParams,
+  type OrderUrlDialog,
+  type OrderUrlQueryParams,
+  withOrderFulfillmentDialog,
+  withOrderLineFocus,
 } from "../../../urls";
 
 interface OrderNormalDetailsProps {
   id: string;
   params: OrderUrlQueryParams;
-  data: OrderDetailsWithMetadataQueryResult["data"];
+  data: OrderDetailsQueryResult["data"];
   loading: boolean;
   orderAddNote: any;
   orderUpdateNote: PartialMutationProviderOutput<
@@ -81,7 +81,6 @@ interface OrderNormalDetailsProps {
     OrderNoteUpdateMutationVariables
   >;
   orderInvoiceRequest: any;
-  handleSubmit: any;
   orderUpdate: PartialMutationProviderOutput<OrderUpdateMutation, OrderUpdateMutationVariables>;
   orderCancel: any;
   orderPaymentMarkAsPaid: any;
@@ -102,8 +101,6 @@ interface OrderNormalDetailsProps {
     CreateManualTransactionCaptureMutation,
     CreateManualTransactionCaptureMutationVariables
   >;
-  updateMetadataOpts: any;
-  updatePrivateMetadataOpts: any;
   openModal: OpenModalFunction<OrderUrlDialog, OrderUrlQueryParams>;
   closeModal: CloseModalFunction;
 }
@@ -111,6 +108,9 @@ interface ApprovalState {
   fulfillment: FulfillmentFragment;
   notifyCustomer: boolean;
 }
+
+const isInsufficientStockApprovalErrors = (errors: Array<{ code: OrderErrorCode }>): boolean =>
+  errors.length > 0 && errors.every(error => error.code === OrderErrorCode.INSUFFICIENT_STOCK);
 
 export const OrderNormalDetails = ({
   id,
@@ -120,7 +120,6 @@ export const OrderNormalDetails = ({
   orderAddNote,
   orderUpdateNote,
   orderInvoiceRequest,
-  handleSubmit,
   orderUpdate,
   orderCancel,
   orderPaymentMarkAsPaid,
@@ -132,14 +131,13 @@ export const OrderNormalDetails = ({
   orderInvoiceSend,
   orderTransactionAction,
   orderAddManualTransaction,
-  updateMetadataOpts,
-  updatePrivateMetadataOpts,
   openModal,
   closeModal,
 }: OrderNormalDetailsProps) => {
   const order = data?.order;
   const shop = data?.shop;
   const navigate = useNavigator();
+  const refundNavigation = useMemo(() => (order ? getOrderRefundNavigation(order) : null), [order]);
   const { data: warehousesData } = useWarehouseListQuery({
     displayLoader: true,
     variables: {
@@ -164,15 +162,42 @@ export const OrderNormalDetails = ({
   const [transactionReference, setTransactionReference] = useState("");
   const [currentApproval, setCurrentApproval] = useState<ApprovalState | null>(null);
   const [stockExceeded, setStockExceeded] = useState(false);
+  const previousApproveStatus = useRef<ConfirmButtonTransitionState>(
+    orderFulfillmentApprove.opts.status,
+  );
   const approvalErrors = orderFulfillmentApprove.opts.data?.orderFulfillmentApprove.errors || [];
+  const approveDialogErrors = stockExceeded
+    ? []
+    : approvalErrors.filter(error => error.code !== OrderErrorCode.INSUFFICIENT_STOCK);
 
   useEffect(() => {
-    if (approvalErrors.length && approvalErrors.every(err => err.code === "INSUFFICIENT_STOCK")) {
+    if (params.action === "approve-fulfillment" && params.id) {
+      setStockExceeded(false);
+    }
+  }, [params.action, params.id]);
+
+  useEffect(() => {
+    const previousStatus = previousApproveStatus.current;
+
+    previousApproveStatus.current = orderFulfillmentApprove.opts.status;
+
+    if (previousStatus !== "loading" || orderFulfillmentApprove.opts.status === "loading") {
+      return;
+    }
+
+    const errors = orderFulfillmentApprove.opts.data?.orderFulfillmentApprove?.errors ?? [];
+
+    if (isInsufficientStockApprovalErrors(errors)) {
       setStockExceeded(true);
     }
-  }, [approvalErrors]);
+  }, [orderFulfillmentApprove.opts.data, orderFulfillmentApprove.opts.status]);
 
   const errors = orderUpdate.opts.data?.orderUpdate.errors || [];
+
+  const selectedTransaction = useMemo(
+    () => order?.transactions?.find(t => t.id === params.id),
+    [order?.transactions, params.id],
+  );
 
   const hasOrderFulfillmentsFulfilled = order?.fulfillments.some(
     fulfillment => fulfillment.status === FulfillmentStatus.FULFILLED,
@@ -194,7 +219,7 @@ export const OrderNormalDetails = ({
       />
       <OrderDetailsPage
         onOrderReturn={() => navigate(orderReturnUrl(id))}
-        loading={loading || updateMetadataOpts.loading || updatePrivateMetadataOpts.loading}
+        loading={loading}
         errors={errors}
         onNoteUpdateLoading={orderUpdateNote.opts.loading}
         onNoteUpdate={(id, message) =>
@@ -215,56 +240,45 @@ export const OrderNormalDetails = ({
         }
         order={order}
         shop={shop}
-        saveButtonBarState={getMutationState(
-          updateMetadataOpts.called || updatePrivateMetadataOpts.called,
-          updateMetadataOpts.loading || updatePrivateMetadataOpts.loading,
-          [
-            ...(updateMetadataOpts.data?.deleteMetadata.errors || []),
-            ...(updateMetadataOpts.data?.updateMetadata.errors || []),
-            ...(updatePrivateMetadataOpts.data?.deletePrivateMetadata.errors || []),
-            ...(updatePrivateMetadataOpts.data?.updatePrivateMetadata.errors || []),
-          ],
-        )}
         shippingMethods={data?.order?.shippingMethods || []}
         onOrderCancel={() => openModal("cancel")}
         onOrderLineShowMetadata={id => openModal("view-order-line-metadata", { id })}
         onOrderShowMetadata={() => openModal("view-order-metadata")}
         onFulfillmentShowMetadata={id => openModal("view-fulfillment-metadata", { id })}
         onTransactionAction={(id, action) =>
-          openModal("transaction-action", {
-            type: action,
-            id,
-            action: "transaction-action",
-          })
+          openModal(
+            action === TransactionActionEnum.CHARGE
+              ? "transaction-charge-action"
+              : "transaction-action",
+            {
+              type: action,
+              id,
+              action:
+                action === TransactionActionEnum.CHARGE
+                  ? "transaction-charge-action"
+                  : "transaction-action",
+            },
+          )
         }
         onOrderFulfill={() => navigate(orderFulfillUrl(id))}
         onFulfillmentApprove={fulfillmentId =>
           navigate(
-            orderUrl(id, {
-              action: "approve-fulfillment",
-              id: fulfillmentId,
-            }),
+            orderUrl(id, withOrderFulfillmentDialog(params, "approve-fulfillment", fulfillmentId)),
           )
         }
         onFulfillmentCancel={fulfillmentId =>
           navigate(
-            orderUrl(id, {
-              action: "cancel-fulfillment",
-              id: fulfillmentId,
-            }),
+            orderUrl(id, withOrderFulfillmentDialog(params, "cancel-fulfillment", fulfillmentId)),
           )
         }
         onFulfillmentTrackingNumberUpdate={fulfillmentId =>
           navigate(
-            orderUrl(id, {
-              action: "edit-fulfillment",
-              id: fulfillmentId,
-            }),
+            orderUrl(id, withOrderFulfillmentDialog(params, "edit-fulfillment", fulfillmentId)),
           )
         }
         onPaymentCapture={() => openModal("capture")}
         onPaymentVoid={() => openModal("void")}
-        onPaymentRefund={() => navigate(orderPaymentRefundUrl(id))}
+        onPaymentRefund={() => refundNavigation && navigate(refundNavigation.url)}
         onProductClick={id => () => navigate(productUrl(id))}
         onBillingAddressEdit={() => openModal("edit-billing-address")}
         onShippingAddressEdit={() => openModal("edit-shipping-address")}
@@ -285,7 +299,12 @@ export const OrderNormalDetails = ({
         }
         onInvoiceSend={id => openModal("invoice-send", { id })}
         onRefundAdd={() => openModal("add-refund")}
-        onSubmit={handleSubmit}
+        focusedLineId={params.lineId}
+        onFocusedLineChange={lineId =>
+          navigate(orderDetailsUrl(id, withOrderLineFocus(params, lineId), order?.status), {
+            replace: true,
+          })
+        }
       />
       <OrderCannotCancelOrderDialog
         onClose={closeModal}
@@ -303,6 +322,29 @@ export const OrderNormalDetails = ({
           })
         }
       />
+      {/* Transaction Capture Dialog - for CHARGE action */}
+      {params.action === "transaction-charge-action" && order && selectedTransaction && (
+        <OrderCaptureDialog
+          key={params.id}
+          confirmButtonState={orderTransactionAction.opts.status}
+          errors={orderTransactionAction.opts.data?.transactionRequestAction?.errors ?? []}
+          orderTotal={order.total.gross}
+          authorizedAmount={selectedTransaction.authorizedAmount}
+          chargedAmount={selectedTransaction.chargedAmount}
+          orderBalance={order.totalBalance}
+          onClose={closeModal}
+          onSubmit={amount =>
+            orderTransactionAction
+              .mutate({
+                action: params.type,
+                transactionId: params.id,
+                amount,
+              })
+              .finally(() => closeModal())
+          }
+        />
+      )}
+      {/* Transaction Action Dialog - for other actions like CANCEL */}
       <OrderTransactionActionDialog
         confirmButtonState={orderTransactionAction.opts.status}
         onClose={closeModal}
@@ -326,12 +368,13 @@ export const OrderNormalDetails = ({
       <OrderMetadataDialog
         open={params.action === "view-order-metadata"}
         onClose={closeModal}
-        order={data?.order}
+        orderId={id}
       />
       <OrderFulfillmentMetadataDialog
         open={params.action === "view-fulfillment-metadata"}
         onClose={closeModal}
-        fulfillment={data?.order?.fulfillments?.find(f => f.id === params.id)}
+        orderId={id}
+        fulfillmentId={params.id}
       />
       <OrderMarkAsPaidDialog
         confirmButtonState={orderPaymentMarkAsPaid.opts.status}
@@ -354,23 +397,25 @@ export const OrderNormalDetails = ({
         onClose={closeModal}
         onConfirm={() => orderVoid.mutate({ id })}
       />
-      <OrderPaymentDialog
-        confirmButtonState={orderPaymentCapture.opts.status}
-        errors={orderPaymentCapture.opts.data?.orderCapture.errors || []}
-        initial={order?.total.gross.amount}
-        open={params.action === "capture"}
-        onClose={closeModal}
-        onSubmit={variables =>
-          orderPaymentCapture.mutate({
-            ...variables,
-            id,
-          })
-        }
-      />
+      {params.action === "capture" && order && (
+        <OrderCaptureDialog
+          confirmButtonState={orderPaymentCapture.opts.status}
+          errors={orderPaymentCapture.opts.data?.orderCapture?.errors ?? []}
+          orderTotal={order.total.gross}
+          authorizedAmount={order.totalAuthorized}
+          onClose={closeModal}
+          onSubmit={amount =>
+            orderPaymentCapture.mutate({
+              amount,
+              id,
+            })
+          }
+        />
+      )}
       <OrderFulfillmentApproveDialog
         confirmButtonState={orderFulfillmentApprove.opts.status}
-        errors={orderFulfillmentApprove.opts.data?.orderFulfillmentApprove.errors || []}
-        open={params.action === "approve-fulfillment"}
+        errors={approveDialogErrors}
+        open={params.action === "approve-fulfillment" && !stockExceeded}
         onConfirm={({ notifyCustomer }) => {
           setCurrentApproval({
             fulfillment: order?.fulfillments.find(getById(params.id)),
@@ -385,14 +430,14 @@ export const OrderNormalDetails = ({
         onClose={closeModal}
       />
       <OrderFulfillStockExceededDialog
-        lines={currentApproval?.fulfillment.lines}
+        lines={currentApproval?.fulfillment?.lines}
         formsetData={transformFuflillmentLinesToStockFormsetData(
-          currentApproval?.fulfillment.lines,
-          currentApproval?.fulfillment.warehouse,
+          currentApproval?.fulfillment?.lines,
+          currentApproval?.fulfillment?.warehouse,
         )}
         open={stockExceeded}
         onClose={() => setStockExceeded(false)}
-        confirmButtonState="default"
+        confirmButtonState={orderFulfillmentApprove.opts.status}
         onSubmit={() => {
           setStockExceeded(false);
 
@@ -409,6 +454,7 @@ export const OrderNormalDetails = ({
         open={params.action === "cancel-fulfillment"}
         warehouses={warehouses || []}
         fulfillmentStatus={order?.fulfillments.find(getById(params.id))?.status}
+        defaultWarehouseId={order?.fulfillments.find(getById(params.id))?.warehouse?.id}
         onConfirm={variables =>
           orderFulfillmentCancel.mutate({
             id: params.id,
@@ -470,7 +516,9 @@ export const OrderNormalDetails = ({
       <OrderRefundDialog
         open={params.action === "add-refund"}
         onClose={closeModal}
-        onStandardRefund={() => navigate(orderTransactionRefundUrl(id), { replace: true })}
+        onStandardRefund={() =>
+          refundNavigation && navigate(refundNavigation.url, { replace: true })
+        }
         onManualRefund={() => navigate(orderManualTransactionRefundUrl(id), { replace: true })}
       />
 

@@ -1,5 +1,5 @@
-import { AllFormPayloadUpdatePayloads } from "@saleor/app-sdk/app-bridge";
-import { act, renderHook } from "@testing-library/react-hooks";
+import { type AllFormPayloadUpdatePayloads } from "@saleor/app-sdk/app-bridge";
+import { act, renderHook } from "@testing-library/react";
 import { Provider as JotaiProvider, useAtom } from "jotai";
 import React from "react";
 

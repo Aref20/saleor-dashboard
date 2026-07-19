@@ -1,8 +1,12 @@
 import { useHasManageProductsPermission } from "@dashboard/orders/hooks/useHasManageProductsPermission";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
-import { OrderLineMetadataDialog, OrderLineMetadataDialogData } from "./OrderLineMetadataDialog";
+import {
+  OrderLineMetadataDialog,
+  type OrderLineMetadataDialogData,
+} from "./OrderLineMetadataDialog";
 import { TEST_ID_ORDER_LINE_METADATA, TEST_ID_PRODUCT_VARIANT_METADATA } from "./test-ids";
+import { useMetadataValues } from "./useMetadataValues";
 
 const mockOnSubmit = jest.fn();
 
@@ -48,10 +52,10 @@ const mockData = {
 } satisfies OrderLineMetadataDialogData;
 
 jest.mock("./useMetadataValues", () => ({
-  useMetadataValues: () => ({
+  useMetadataValues: jest.fn(() => ({
     data: mockData,
     loading: false,
-  }),
+  })),
 }));
 describe("OrderLineMetadataDialog", () => {
   const onCloseMock = jest.fn();
@@ -104,9 +108,12 @@ describe("OrderLineMetadataDialog", () => {
     );
 
     // Assert
-    expect(screen.queryByText(mockData.quantity)).toBeInTheDocument();
-    expect(screen.queryByText(mockData.variant.name)).toBeInTheDocument();
-    expect(screen.queryByText(mockData.productSku)).toBeInTheDocument();
+    expect(
+      screen.getByText(`${mockData.productName} · ${mockData.variant.name}`),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(`SKU: ${mockData.productSku} · Qty: ${mockData.quantity}`),
+    ).toBeInTheDocument();
   });
 
   it("renders product thumbnail correctly", () => {
@@ -128,6 +135,13 @@ describe("OrderLineMetadataDialog", () => {
   });
 
   describe("ProductVariant metadata form", () => {
+    beforeEach(() => {
+      (useMetadataValues as jest.Mock).mockReturnValue({
+        data: mockData,
+        loading: false,
+      });
+    });
+
     it("displays product variant metadata in editable form", async () => {
       // Arrange
       (useHasManageProductsPermission as jest.Mock).mockReturnValue(true);
@@ -181,6 +195,35 @@ describe("OrderLineMetadataDialog", () => {
       ).toBeInTheDocument();
     });
 
+    it("hides expand controls for empty read-only variant metadata", () => {
+      // Arrange
+      (useMetadataValues as jest.Mock).mockReturnValue({
+        data: {
+          ...mockData,
+          variant: {
+            ...mockData.variant,
+            metadata: [],
+            privateMetadata: [],
+          },
+        },
+        loading: false,
+      });
+      render(
+        <OrderLineMetadataDialog
+          open={true}
+          onClose={onCloseMock}
+          orderId="order-id"
+          lineId={mockData.id}
+        />,
+      );
+
+      const productVariantMetadata = screen.getByTestId(TEST_ID_PRODUCT_VARIANT_METADATA);
+
+      // Assert
+      expect(within(productVariantMetadata).queryAllByTestId("expand")).toHaveLength(0);
+      expect(within(productVariantMetadata).getAllByText("Empty")).toHaveLength(2);
+    });
+
     it("hides and disables variant metadata editing when user doesn't have MANAGE_PRODUCTS permission", () => {
       // Arrange
       (useHasManageProductsPermission as jest.Mock).mockReturnValue(false);
@@ -203,16 +246,16 @@ describe("OrderLineMetadataDialog", () => {
 
       fireEvent.click(expandButtons[0]);
 
-      // Assert - variant metadata fields should be disabled
+      // Assert - variant metadata fields should be readonly
       const variantKeyInput = within(productVariantMetadata).getByDisplayValue(
         "variant-key",
       ) as HTMLInputElement;
       const variantValueInput = within(productVariantMetadata).getByDisplayValue(
         "variant-value",
-      ) as HTMLInputElement;
+      ) as HTMLTextAreaElement;
 
-      expect(variantKeyInput.disabled).toBe(true);
-      expect(variantValueInput.disabled).toBe(true);
+      expect(variantKeyInput.readOnly).toBe(true);
+      expect(variantValueInput.readOnly).toBe(true);
     });
   });
 

@@ -1,10 +1,25 @@
 import packageInfo from "../package.json";
-import { SearchVariables } from "./hooks/makeSearch";
-import { ListSettings, ListViews, Pagination } from "./types";
+import { type SearchVariables } from "./hooks/makeSearch";
+import {
+  type ListSettings,
+  ListViews,
+  type OrderDetailsListSettings,
+  type Pagination,
+} from "./types";
 
 export const getAppDefaultUri = () => "/";
 export const getAppMountUri = () => window?.__SALEOR_CONFIG__?.APP_MOUNT_URI || getAppDefaultUri();
+export const getStaticUrl = () => {
+  const staticUrl = window?.__SALEOR_CONFIG__?.STATIC_URL;
 
+  // Treat empty, null, or undefined as unset and fall back to root
+  if (!staticUrl) {
+    return "/";
+  }
+
+  // Ensure the returned URL always ends with a trailing slash
+  return staticUrl.endsWith("/") ? staticUrl : `${staticUrl}/`;
+};
 /**
  * Get the API URL.
  * The same API URL is used regardless of schema version (eg 3.22 or 3.23).
@@ -22,14 +37,8 @@ export const getAbsoluteApiUrl = () => new URL(getApiUrl(), window.location.orig
 export const SW_INTERVAL = parseInt(process.env.SW_INTERVAL ?? "300", 10);
 export const IS_CLOUD_INSTANCE = window.__SALEOR_CONFIG__.IS_CLOUD_INSTANCE === "true";
 
-export const getAppsConfig = () => ({
-  marketplaceApiUri: window.__SALEOR_CONFIG__.APPS_MARKETPLACE_API_URL,
-  tunnelUrlKeywords: window.__SALEOR_CONFIG__.APPS_TUNNEL_URL_KEYWORDS?.split(";") || [
-    ".ngrok.io",
-    ".saleor.live",
-    ".trycloudflare.com",
-  ],
-});
+export const getSaleorCloudAppDomain = (): string | null =>
+  window?.__SALEOR_CONFIG__?.SALEOR_CLOUD_APP_DOMAIN || null;
 
 export const getExtensionsConfig = () => ({
   extensionsApiUri: window.__SALEOR_CONFIG__.EXTENSIONS_API_URL,
@@ -83,7 +92,8 @@ export interface AppListViewSettings {
   [ListViews.WEBHOOK_LIST]: ListSettings;
   [ListViews.TRANSLATION_ATTRIBUTE_VALUE_LIST]: ListSettings;
   [ListViews.GIFT_CARD_LIST]: ListSettings;
-  [ListViews.ORDER_DETAILS_LIST]: ListSettings;
+  [ListViews.ORDER_DETAILS_LIST]: OrderDetailsListSettings;
+  [ListViews.ORDER_LINE_MATRIX_LIST]: ListSettings;
   [ListViews.ORDER_DRAFT_DETAILS_LIST]: ListSettings;
   [ListViews.PRODUCT_DETAILS]: ListSettings;
   [ListViews.VOUCHER_CODES]: ListSettings;
@@ -101,8 +111,8 @@ export const defaultListSettings: AppListViewSettings = {
     rowNumber: 10,
   },
   [ListViews.ATTRIBUTE_LIST]: {
-    rowNumber: 10,
-    columns: ["slug", "name", "visible", "searchable", "use-in-faceted-search"],
+    rowNumber: PAGINATE_BY,
+    columns: ["name", "slug", "input-type", "attribute-type", "visible", "use-in-faceted-search"],
   },
   [ListViews.CATEGORY_LIST]: {
     rowNumber: PAGINATE_BY,
@@ -125,7 +135,7 @@ export const defaultListSettings: AppListViewSettings = {
   },
   [ListViews.ORDER_LIST]: {
     rowNumber: PAGINATE_BY,
-    columns: ["number", "date", "customer", "payment", "status", "total", "channel"],
+    columns: ["number", "date", "customer", "payment", "status", "net", "total", "channel"],
   },
   [ListViews.PAGES_LIST]: {
     rowNumber: PAGINATE_BY,
@@ -144,7 +154,7 @@ export const defaultListSettings: AppListViewSettings = {
   },
   [ListViews.DISCOUNTS_LIST]: {
     rowNumber: PAGINATE_BY,
-    columns: ["name", "type", "startDate", "endDate"],
+    columns: ["name", "status", "type", "startDate", "endDate"],
   },
   [ListViews.SHIPPING_METHODS_LIST]: {
     columns: ["name", "countries"],
@@ -152,7 +162,7 @@ export const defaultListSettings: AppListViewSettings = {
   },
   [ListViews.STAFF_MEMBERS_LIST]: {
     rowNumber: PAGINATE_BY,
-    columns: ["name", "email", "status"],
+    columns: ["name", "status", "customer", "email"],
   },
   [ListViews.PERMISSION_GROUP_LIST]: {
     rowNumber: PAGINATE_BY,
@@ -174,11 +184,43 @@ export const defaultListSettings: AppListViewSettings = {
   },
   [ListViews.GIFT_CARD_LIST]: {
     rowNumber: PAGINATE_BY,
-    columns: ["giftCardCode", "status", "tag", "product", "usedBy", "balance"],
+    columns: ["giftCardCode", "status", "tag", "product", "balance"],
   },
   [ListViews.ORDER_DETAILS_LIST]: {
     rowNumber: PAGINATE_BY,
-    columns: ["product", "sku", "variantName", "quantity", "price", "total", "isGift", "metadata"],
+    viewMode: "matrix",
+    showCanceledFulfillments: false,
+    columns: [
+      "product",
+      "sku",
+      "variantName",
+      "quantity",
+      "price",
+      "total",
+      "isGift",
+      "reason",
+      "metadata",
+    ],
+  },
+  [ListViews.ORDER_LINE_MATRIX_LIST]: {
+    rowNumber: PAGINATE_BY,
+    columns: [
+      "product",
+      "sku",
+      "variantName",
+      "ordered",
+      "allocated",
+      "toFulfill",
+      "pendingApproval",
+      "shipped",
+      "returned",
+      "refunded",
+      "grantedRefund",
+      "price",
+      "total",
+      "replaced",
+      "reason",
+    ],
   },
   [ListViews.ORDER_DRAFT_DETAILS_LIST]: {
     rowNumber: PAGINATE_BY,

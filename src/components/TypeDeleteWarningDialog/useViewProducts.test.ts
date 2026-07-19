@@ -1,4 +1,4 @@
-import { renderHook } from "@testing-library/react-hooks";
+import { renderHook } from "@testing-library/react";
 
 import { useViewProducts } from "./useViewProducts";
 
@@ -18,7 +18,7 @@ describe("useViewProducts", () => {
     // Assert
     expect(result.current).not.toBeNull();
 
-    const expectedQuery = "0[s0.productType][0]=audiobooks";
+    const expectedQuery = "0[s0.productType]=audiobooks";
     const receivedQuery = decodeURIComponent(result.current!.split("?")[1]);
 
     expect(receivedQuery).toBe(expectedQuery);

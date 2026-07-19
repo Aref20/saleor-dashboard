@@ -10,7 +10,7 @@
 
 <div align="center">
  Get to know Saleor: <br>
-  <a href="https://saleor.typeform.com/talk-with-us?utm_source=github&utm_medium=readme&utm_campaign=repo_dashboard">Talk to a human</a>
+  <a href="https://saleor.io/cloud/talk-to-us?utm_source=github&utm_medium=readme&utm_campaign=repo_dashboard">Talk to a human</a>
   <span> | </span>
   <a href="https://cloud.saleor.io/signup?utm_source=github&utm_medium=readme&utm_campaign=repo_dashboard">Talk to the API</a>
 </div>
@@ -36,12 +36,9 @@
 
 ## Prerequisites
 
-- Node.js v22 (recommended)
+- Node.js v24
 - A running instance of [Saleor](https://github.com/saleor/saleor/)
 - PNPM package manager - preferably installed via [corepack](https://pnpm.io/installation#using-corepack)
-
-> [!NOTE]
-> Currently both Node v22, v20 are supported. We recommend using Node v22, since support for older versions will be dropped.
 
 ## Development
 

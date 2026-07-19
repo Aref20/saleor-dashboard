@@ -11,6 +11,11 @@ export const messages = defineMessages({
     defaultMessage: "Assign and save",
     description: "button, assign variants to sale and save",
   },
+  assignCountedButton: {
+    defaultMessage: "{label} ({count, plural, one {# item} other {# items}})",
+    id: "vFljxe",
+    description: "assign button label with number of selected items",
+  },
   assignVariantDialogContent: {
     id: "K+vjtE",
     defaultMessage: "Search Variants",
@@ -25,8 +30,8 @@ export const messages = defineMessages({
     description: "variant sku",
   },
   noProductsInChannel: {
-    id: "shmSDX",
-    defaultMessage: "No products are available in the channel assigned to this order.",
+    id: "sAqzEK",
+    defaultMessage: "No products available",
     description: "no products placeholder",
   },
   noProductsInQuery: {

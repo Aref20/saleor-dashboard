@@ -1,11 +1,14 @@
 // @ts-strict-ignore
-import { PageCountQueryVariables, usePageCountQuery } from "@dashboard/graphql";
-import { pageListUrl } from "@dashboard/modeling/urls";
-import { PageTypeListUrlQueryParams, PageTypeUrlQueryParams } from "@dashboard/modelTypes/urls";
+import { type PageCountQueryVariables, usePageCountQuery } from "@dashboard/graphql";
+import { pageListUrlWithPageTypes } from "@dashboard/modeling/urls";
+import {
+  type PageTypeListUrlQueryParams,
+  type PageTypeUrlQueryParams,
+} from "@dashboard/modelTypes/urls";
 import { useMemo } from "react";
 
 import * as messages from "./messages";
-import { UseTypeDeleteData, UseTypeDeleteProps } from "./types";
+import { type UseTypeDeleteData, type UseTypeDeleteProps } from "./types";
 
 type UsePageTypeDeleteProps<T = PageTypeListUrlQueryParams | PageTypeUrlQueryParams> =
   UseTypeDeleteProps<T>;
@@ -15,7 +18,13 @@ function usePageTypeDelete({
   params,
   selectedTypes,
 }: UsePageTypeDeleteProps): UseTypeDeleteData {
-  const pageTypes = selectedTypes || [singleId];
+  const pageTypes = useMemo(() => {
+    if (selectedTypes?.length) {
+      return selectedTypes.filter(Boolean);
+    }
+
+    return singleId ? [singleId] : [];
+  }, [selectedTypes, singleId]);
   const isDeleteDialogOpen = params.action === "remove";
   const pagesAssignedToSelectedTypesQueryVars = useMemo<PageCountQueryVariables>(
     () => ({
@@ -26,22 +35,18 @@ function usePageTypeDelete({
     [pageTypes],
   );
   const shouldSkipPageListQuery = !pageTypes.length || !isDeleteDialogOpen;
-  const { data: pagesAssignedToSelectedTypesData, loading: loadingPagesAssignedToSelectedTypes } =
-    usePageCountQuery({
-      variables: pagesAssignedToSelectedTypesQueryVars,
-      skip: shouldSkipPageListQuery,
-    });
-  const selectedPagesAssignedToDeleteUrl = pageListUrl({
-    pageTypes,
+  const { data: pagesAssignedToSelectedTypesData } = usePageCountQuery({
+    variables: pagesAssignedToSelectedTypesQueryVars,
+    skip: shouldSkipPageListQuery,
   });
+  const viewAssignedItemsUrl = pageListUrlWithPageTypes(pageTypes);
   const assignedItemsCount = pagesAssignedToSelectedTypesData?.pages?.totalCount;
 
   return {
     ...messages,
     isOpen: isDeleteDialogOpen,
-    assignedItemsCount,
-    viewAssignedItemsUrl: selectedPagesAssignedToDeleteUrl,
-    isLoading: loadingPagesAssignedToSelectedTypes,
+    assignedItemsCount: assignedItemsCount ?? undefined,
+    viewAssignedItemsUrl,
     typesToDelete: pageTypes,
   };
 }

@@ -2,7 +2,10 @@ import useAppChannel from "@dashboard/components/AppLayout/AppChannelContext";
 import { WindowTitle } from "@dashboard/components/WindowTitle";
 import { DiscountDeleteModal } from "@dashboard/discounts/components/DiscountDeleteModal";
 import { DiscountDetailsPage } from "@dashboard/discounts/components/DiscountDetailsPage";
-import { discountSalesListPath, DiscountUrlQueryParams } from "@dashboard/discounts/discountsUrls";
+import {
+  discountSalesListPath,
+  type DiscountUrlQueryParams,
+} from "@dashboard/discounts/discountsUrls";
 import { useBackLinkWithState } from "@dashboard/hooks/useBackLinkWithState";
 import useNavigator from "@dashboard/hooks/useNavigator";
 import { commonMessages } from "@dashboard/intl";
@@ -47,12 +50,14 @@ export const DiscountDetails = ({ id }: DiscountDetailsProps) => {
   const onRuleCreateSubmit = createRuleCreateHandler(promotionData?.promotion, variables =>
     promotionRuleCreate({ variables }),
   );
-  const onRuleDeleteSubmit = (id: string) => {
-    return promotionRuleDelete({
+  const onRuleDeleteSubmit = async (id: string) => {
+    const result = await promotionRuleDelete({
       variables: {
         id,
       },
     });
+
+    return (result.data?.promotionRuleDelete?.errors?.length ?? 0) === 0;
   };
   const onPromotionDelete = () => {
     promotionDelete({
@@ -94,8 +99,8 @@ export const DiscountDetails = ({ id }: DiscountDetailsProps) => {
         />
       </LabelsMapsProvider>
       <DiscountDeleteModal
-        confirmButtonTransitionState={promotionDeleteOpts.status}
-        onChange={() => setOpenModal(false)}
+        confirmButtonState={promotionDeleteOpts.status}
+        onClose={() => setOpenModal(false)}
         onConfirm={onPromotionDelete}
         open={openModal}
       />

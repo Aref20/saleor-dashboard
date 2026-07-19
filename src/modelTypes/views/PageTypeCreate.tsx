@@ -6,12 +6,12 @@ import {
   useUpdatePrivateMetadataMutation,
 } from "@dashboard/graphql";
 import useNavigator from "@dashboard/hooks/useNavigator";
-import useNotifier from "@dashboard/hooks/useNotifier";
+import { useNotifier } from "@dashboard/hooks/useNotifier";
 import { getMutationErrors } from "@dashboard/misc";
 import createMetadataCreateHandler from "@dashboard/utils/handlers/metadataCreateHandler";
 import { useIntl } from "react-intl";
 
-import PageTypeCreatePage, { PageTypeForm } from "../components/PageTypeCreatePage";
+import PageTypeCreatePage, { type PageTypeForm } from "../components/PageTypeCreatePage";
 import { pageTypeUrl } from "../urls";
 
 const PageTypeCreate = () => {
@@ -21,13 +21,15 @@ const PageTypeCreate = () => {
   const [updateMetadata] = useUpdateMetadataMutation({});
   const [updatePrivateMetadata] = useUpdatePrivateMetadataMutation({});
   const [createPageType, createPageTypeOpts] = usePageTypeCreateMutation({
+    // Name and other field errors are rendered inline on the create form.
+    disableErrorHandling: true,
     onCompleted: updateData => {
       if (updateData.pageTypeCreate.errors.length === 0) {
         notify({
           status: "success",
           text: intl.formatMessage({
-            id: "TKQiDp",
-            defaultMessage: "Successfully created model type",
+            id: "pNxrLQ",
+            defaultMessage: "Model type created",
           }),
         });
         navigate(pageTypeUrl(updateData.pageTypeCreate.pageType.id));

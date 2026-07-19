@@ -3,8 +3,16 @@ import { order as orderFixture, prepareMoney } from "@dashboard/orders/fixtures"
 import Wrapper from "@test/wrapper";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { type ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 
 import { OrderSummary } from "./OrderSummary";
+
+const RouterWrapper = ({ children }: { children: ReactNode }) => (
+  <Wrapper>
+    <MemoryRouter>{children}</MemoryRouter>
+  </Wrapper>
+);
 
 // Helper to create order with no payment (hasNoPayment === true)
 const createOrderWithNoPayment = (actions: OrderAction[] = [OrderAction.MARK_AS_PAID]) => ({
@@ -67,24 +75,86 @@ const transaction = {
     amount: 0,
     currency: "USD",
   },
+  createdBy: null,
+  paymentMethodDetails: null,
 };
 
 describe("OrderSummary", () => {
   describe("Basic Rendering", () => {
-    it("should render order summary title", () => {
+    it("should render summary title", () => {
       // Arrange
       const mockOrder = orderFixture("test-id");
       const onMarkAsPaid = jest.fn();
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary order={mockOrder} onMarkAsPaid={onMarkAsPaid} />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       // Assert
-      expect(screen.getByText("Order summary")).toBeInTheDocument();
+      expect(screen.getByText("Summary")).toBeInTheDocument();
+    });
+  });
+
+  describe("PaymentsSummaryEmptyState", () => {
+    it("should display empty state with CreditCard icon when hasNoPayment is true", () => {
+      // Arrange
+      const mockOrder = createOrderWithNoPayment();
+      const onMarkAsPaid = jest.fn();
+
+      // Act
+      render(
+        <RouterWrapper>
+          <OrderSummary order={mockOrder} onMarkAsPaid={onMarkAsPaid} />
+        </RouterWrapper>,
+      );
+
+      // Assert
+      expect(screen.getByText("No payment received")).toBeInTheDocument();
+    });
+
+    it("should display instruction message in empty state", () => {
+      // Arrange
+      const mockOrder = createOrderWithNoPayment();
+      const onMarkAsPaid = jest.fn();
+
+      // Act
+      render(
+        <RouterWrapper>
+          <OrderSummary order={mockOrder} onMarkAsPaid={onMarkAsPaid} />
+        </RouterWrapper>,
+      );
+
+      // Assert
+      expect(
+        screen.getByText("Mark as paid manually if the payment is confirmed"),
+      ).toBeInTheDocument();
+    });
+
+    it("should not display empty state when order has transactions", () => {
+      // Arrange
+      const mockOrder = {
+        ...orderFixture("test-id"),
+        transactions: [transaction],
+        payments: [],
+        grantedRefunds: [],
+      };
+      const onMarkAsPaid = jest.fn();
+
+      // Act
+      render(
+        <RouterWrapper>
+          <OrderSummary order={mockOrder} onMarkAsPaid={onMarkAsPaid} />
+        </RouterWrapper>,
+      );
+
+      // Assert
+      expect(screen.queryByText("No payment received")).not.toBeInTheDocument();
+      expect(
+        screen.queryByText("Mark as paid manually if the payment is confirmed"),
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -96,13 +166,13 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary
             order={mockOrder}
             onMarkAsPaid={onMarkAsPaid}
             useLegacyPaymentsApi={false}
           />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       // Assert
@@ -116,9 +186,9 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary order={mockOrder} onMarkAsPaid={onMarkAsPaid} />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       // Assert
@@ -132,9 +202,9 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary order={mockOrder} onMarkAsPaid={onMarkAsPaid} />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       // Assert
@@ -154,9 +224,9 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary order={mockOrder} onMarkAsPaid={onMarkAsPaid} />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       // Assert
@@ -176,9 +246,9 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary order={mockOrder} onMarkAsPaid={onMarkAsPaid} />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       // Assert
@@ -198,9 +268,9 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary order={mockOrder} onMarkAsPaid={onMarkAsPaid} />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       // Assert
@@ -214,9 +284,9 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary order={mockOrder} onMarkAsPaid={onMarkAsPaid} />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       const markAsPaidButton = screen.getByText("Mark as Paid");
@@ -242,7 +312,7 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary
             order={mockOrder}
             onMarkAsPaid={onMarkAsPaid}
@@ -251,7 +321,7 @@ describe("OrderSummary", () => {
             onLegacyPaymentsApiRefund={onRefund}
             onLegacyPaymentsApiVoid={onVoid}
           />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       // Assert
@@ -271,7 +341,7 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary
             order={mockOrder}
             onMarkAsPaid={onMarkAsPaid}
@@ -280,7 +350,7 @@ describe("OrderSummary", () => {
             onLegacyPaymentsApiRefund={onRefund}
             onLegacyPaymentsApiVoid={onVoid}
           />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       // Assert
@@ -300,7 +370,7 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary
             order={mockOrder}
             onMarkAsPaid={onMarkAsPaid}
@@ -309,7 +379,7 @@ describe("OrderSummary", () => {
             onLegacyPaymentsApiRefund={onRefund}
             onLegacyPaymentsApiVoid={onVoid}
           />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       // Assert
@@ -329,7 +399,7 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary
             order={mockOrder}
             onMarkAsPaid={onMarkAsPaid}
@@ -338,7 +408,7 @@ describe("OrderSummary", () => {
             onLegacyPaymentsApiRefund={onRefund}
             onLegacyPaymentsApiVoid={onVoid}
           />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       // Assert
@@ -358,7 +428,7 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary
             order={mockOrder}
             onMarkAsPaid={onMarkAsPaid}
@@ -367,11 +437,11 @@ describe("OrderSummary", () => {
             onLegacyPaymentsApiRefund={onRefund}
             onLegacyPaymentsApiVoid={onVoid}
           />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       // Assert
-      expect(screen.getByTestId("markAsPaidButton")).toBeInTheDocument();
+      expect(screen.getByTestId("mark-as-paid-button")).toBeInTheDocument();
     });
 
     it("should call onLegacyPaymentsApiCapture when Capture button is clicked", async () => {
@@ -387,7 +457,7 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary
             order={mockOrder}
             onMarkAsPaid={onMarkAsPaid}
@@ -396,7 +466,7 @@ describe("OrderSummary", () => {
             onLegacyPaymentsApiRefund={onRefund}
             onLegacyPaymentsApiVoid={onVoid}
           />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       const captureButton = screen.getByText("Capture");
@@ -420,7 +490,7 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary
             order={mockOrder}
             onMarkAsPaid={onMarkAsPaid}
@@ -429,7 +499,7 @@ describe("OrderSummary", () => {
             onLegacyPaymentsApiRefund={onRefund}
             onLegacyPaymentsApiVoid={onVoid}
           />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       const refundButton = screen.getByTestId("refund-button");
@@ -453,7 +523,7 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary
             order={mockOrder}
             onMarkAsPaid={onMarkAsPaid}
@@ -462,7 +532,7 @@ describe("OrderSummary", () => {
             onLegacyPaymentsApiRefund={onRefund}
             onLegacyPaymentsApiVoid={onVoid}
           />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       const voidButton = screen.getByText("Void");
@@ -486,7 +556,7 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary
             order={mockOrder}
             onMarkAsPaid={onMarkAsPaid}
@@ -495,10 +565,10 @@ describe("OrderSummary", () => {
             onLegacyPaymentsApiRefund={onRefund}
             onLegacyPaymentsApiVoid={onVoid}
           />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
-      const markAsPaidButton = screen.getByTestId("markAsPaidButton");
+      const markAsPaidButton = screen.getByTestId("mark-as-paid-button");
 
       await userEvent.click(markAsPaidButton);
 
@@ -524,7 +594,7 @@ describe("OrderSummary", () => {
 
       // Act
       render(
-        <Wrapper>
+        <RouterWrapper>
           <OrderSummary
             order={mockOrder}
             onMarkAsPaid={onMarkAsPaid}
@@ -533,14 +603,14 @@ describe("OrderSummary", () => {
             onLegacyPaymentsApiRefund={onRefund}
             onLegacyPaymentsApiVoid={onVoid}
           />
-        </Wrapper>,
+        </RouterWrapper>,
       );
 
       // Assert
       expect(screen.getByText("Capture")).toBeInTheDocument();
       expect(screen.getByText("Refund")).toBeInTheDocument();
       expect(screen.getByText("Void")).toBeInTheDocument();
-      expect(screen.getByTestId("markAsPaidButton")).toBeInTheDocument();
+      expect(screen.getByTestId("mark-as-paid-button")).toBeInTheDocument();
     });
   });
 
@@ -577,9 +647,9 @@ describe("OrderSummary", () => {
 
     // Act
     render(
-      <Wrapper>
+      <RouterWrapper>
         <OrderSummary order={mockOrder} onMarkAsPaid={onMarkAsPaid} />
-      </Wrapper>,
+      </RouterWrapper>,
     );
 
     // Assert - should not show Mark as Paid button because has gift cards
@@ -599,9 +669,9 @@ describe("OrderSummary", () => {
 
     // Act
     render(
-      <Wrapper>
+      <RouterWrapper>
         <OrderSummary order={mockOrder} onMarkAsPaid={onMarkAsPaid} />
-      </Wrapper>,
+      </RouterWrapper>,
     );
 
     // Assert - should not show Mark as Paid button because has granted refunds
@@ -615,9 +685,9 @@ describe("OrderSummary", () => {
 
     // Act
     render(
-      <Wrapper>
+      <RouterWrapper>
         <OrderSummary order={mockOrder} onMarkAsPaid={onMarkAsPaid} />
-      </Wrapper>,
+      </RouterWrapper>,
     );
 
     // Assert

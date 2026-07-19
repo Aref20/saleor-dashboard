@@ -1,12 +1,17 @@
 // @ts-strict-ignore
-import ActionDialog from "@dashboard/components/ActionDialog";
-import { Combobox } from "@dashboard/components/Combobox";
-import { ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
+import BackButton from "@dashboard/components/BackButton";
+import {
+  ConfirmButton,
+  type ConfirmButtonTransitionState,
+} from "@dashboard/components/ConfirmButton";
+import { DashboardModal } from "@dashboard/components/Modal";
+import useDebounce from "@dashboard/hooks/useDebounce";
 import useModalDialogOpen from "@dashboard/hooks/useModalDialogOpen";
-import useStateFromProps from "@dashboard/hooks/useStateFromProps";
-import { FetchMoreProps } from "@dashboard/types";
-import { Option } from "@saleor/macaw-ui-next";
-import { useIntl } from "react-intl";
+import { buttonMessages } from "@dashboard/intl";
+import { type FetchMoreProps } from "@dashboard/types";
+import { DynamicCombobox, type Option } from "@saleor/macaw-ui-next";
+import { useState } from "react";
+import { FormattedMessage, useIntl } from "react-intl";
 
 import { messages } from "./messages";
 
@@ -20,7 +25,7 @@ interface ProductTypePickerDialogProps {
   onConfirm: (choice: string) => void;
 }
 
-const ProductTypePickerDialog = ({
+export const ProductTypePickerDialog = ({
   confirmButtonState,
   open,
   productTypes,
@@ -30,44 +35,62 @@ const ProductTypePickerDialog = ({
   onConfirm,
 }: ProductTypePickerDialogProps) => {
   const intl = useIntl();
-  const [choice, setChoice] = useStateFromProps("");
-  const productTypeDisplayValue = productTypes.find(
-    productType => productType.value === choice,
-  )?.label;
+  const [selectedOption, setSelectedOption] = useState<Option | null>(null);
+
+  const debouncedFetchProductTypes = useDebounce(fetchProductTypes, 500);
 
   useModalDialogOpen(open, {
     onClose: () => {
-      setChoice("");
+      setSelectedOption(null);
       fetchProductTypes("");
     },
   });
 
+  const handleScrollEnd = () => {
+    if (fetchMoreProductTypes?.hasMore) {
+      fetchMoreProductTypes?.onFetchMore();
+    }
+  };
+
   return (
-    <ActionDialog
-      confirmButtonState={confirmButtonState}
-      open={open}
-      onClose={onClose}
-      onConfirm={() => onConfirm(choice)}
-      title={intl.formatMessage(messages.selectProductType)}
-      disabled={!choice}
-      size="xs"
-    >
-      <Combobox
-        data-test-id="dialog-product-type"
-        label={intl.formatMessage(messages.productType)}
-        options={productTypes}
-        fetchOptions={fetchProductTypes}
-        fetchMore={fetchMoreProductTypes}
-        name="productType"
-        value={{
-          label: productTypeDisplayValue,
-          value: choice,
-        }}
-        onChange={e => setChoice(e.target.value)}
-      />
-    </ActionDialog>
+    <DashboardModal open={open} onChange={onClose}>
+      <DashboardModal.Content size="xs">
+        <DashboardModal.Header>
+          <FormattedMessage {...messages.selectProductType} />
+        </DashboardModal.Header>
+
+        <DashboardModal.Body>
+          <DashboardModal.Inset>
+            <DynamicCombobox
+              data-test-id="dialog-product-type"
+              label={intl.formatMessage(messages.productType)}
+              options={productTypes ?? []}
+              name="productType"
+              size="small"
+              value={selectedOption}
+              onChange={setSelectedOption}
+              onInputValueChange={debouncedFetchProductTypes}
+              onFocus={() => fetchProductTypes("")}
+              onScrollEnd={handleScrollEnd}
+              loading={fetchMoreProductTypes?.loading}
+            />
+          </DashboardModal.Inset>
+        </DashboardModal.Body>
+
+        <DashboardModal.Actions>
+          <BackButton onClick={onClose} />
+          <ConfirmButton
+            data-test-id="submit"
+            transitionState={confirmButtonState}
+            onClick={() => onConfirm(selectedOption?.value ?? "")}
+            disabled={!selectedOption}
+          >
+            <FormattedMessage {...buttonMessages.confirm} />
+          </ConfirmButton>
+        </DashboardModal.Actions>
+      </DashboardModal.Content>
+    </DashboardModal>
   );
 };
 
 ProductTypePickerDialog.displayName = "ProductTypePickerDialog";
-export default ProductTypePickerDialog;

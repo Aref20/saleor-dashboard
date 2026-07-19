@@ -1,7 +1,7 @@
 // @ts-strict-ignore
-import { useUser } from "@dashboard/auth";
 import { hasPermission } from "@dashboard/auth/misc";
-import ActionDialog from "@dashboard/components/ActionDialog";
+import { useUser } from "@dashboard/auth/useUser";
+import { useRegisterEntityRefresh } from "@dashboard/extensions/entity-refresh";
 import {
   PermissionEnum,
   useMenuDeleteMutation,
@@ -11,7 +11,7 @@ import {
   useMenuUpdateMutation,
 } from "@dashboard/graphql";
 import useNavigator from "@dashboard/hooks/useNavigator";
-import useNotifier from "@dashboard/hooks/useNotifier";
+import { useNotifier } from "@dashboard/hooks/useNotifier";
 import { pageUrl } from "@dashboard/modeling/urls";
 import { languageEntityUrl, TranslatableEntities } from "@dashboard/translations/urls";
 import { useCachedLocales } from "@dashboard/translations/useCachedLocales";
@@ -20,18 +20,20 @@ import { FormattedMessage, useIntl } from "react-intl";
 import { categoryUrl } from "../../../categories/urls";
 import { collectionUrl } from "../../../collections/urls";
 import { extractMutationErrors, maybe } from "../../../misc";
-import MenuDetailsPage, { MenuDetailsSubmitData } from "../../components/MenuDetailsPage";
+import { MenuDeleteDialog } from "../../components/MenuDeleteDialog/MenuDeleteDialog";
+import MenuDetailsPage, { type MenuDetailsSubmitData } from "../../components/MenuDetailsPage";
 import { findNode, getNode } from "../../components/MenuDetailsPage/tree";
-import MenuItemDialog, {
-  MenuItemDialogFormData,
-  MenuItemType,
-} from "../../components/MenuItemDialog";
+import { MenuItemDialog } from "../../components/MenuItemDialog/MenuItemDialog";
+import {
+  type MenuItemDialogFormData,
+  type MenuItemType,
+} from "../../components/MenuItemDialog/types";
 import {
   getItemId,
   getItemType,
   unknownTypeError,
 } from "../../components/MenuItemsSortableTree/utils";
-import { menuUrl, MenuUrlQueryParams } from "../../urls";
+import { menuUrl, type MenuUrlQueryParams } from "../../urls";
 import { handleDelete, handleItemCreate, handleItemUpdate, handleUpdate } from "./successHandlers";
 import {
   getInitialMenuItemLabel,
@@ -57,6 +59,9 @@ const MenuDetails = ({ id, params }: MenuDetailsProps) => {
   const { data, loading, refetch } = useMenuDetailsQuery({
     variables: { id },
   });
+
+  useRegisterEntityRefresh(refetch);
+
   const [menuDelete, menuDeleteOpts] = useMenuDeleteMutation({
     onCompleted: data => handleDelete(data, navigate, notify, intl),
   });
@@ -192,44 +197,37 @@ const MenuDetails = ({ id, params }: MenuDetailsProps) => {
         onSubmit={handleSubmit}
         saveButtonState={menuUpdateOpts.status}
       />
-      <ActionDialog
-        open={params.action === "remove"}
-        onClose={closeModal}
+      <MenuDeleteDialog
         confirmButtonState={menuDeleteOpts.status}
+        onClose={closeModal}
         onConfirm={() => extractMutationErrors(menuDelete({ variables: { id } }))}
-        variant="delete"
-        title={intl.formatMessage({
-          id: "x79cEk",
-          defaultMessage: "Delete structure",
-          description: "dialog header",
-        })}
-      >
-        <FormattedMessage
-          id="U2DyeR"
-          defaultMessage="Are you sure you want to delete structure {menuName}?"
-          values={{
-            menuName: <strong>{maybe(() => data.menu.name, "...")}</strong>,
-          }}
-        />
-      </ActionDialog>
+        open={params.action === "remove"}
+        subtitle={
+          <FormattedMessage
+            id="U2DyeR"
+            defaultMessage="Are you sure you want to delete structure {menuName}?"
+            values={{
+              menuName: <strong>{maybe(() => data.menu.name, "...")}</strong>,
+            }}
+          />
+        }
+      />
 
       <MenuItemDialog
-        open={params.action === "add-item"}
-        errors={maybe(() => menuItemCreateOpts.data.menuItemCreate.errors, [])}
         confirmButtonState={menuItemCreateOpts.status}
-        disabled={menuItemCreateOpts.loading}
+        errors={maybe(() => menuItemCreateOpts.data.menuItemCreate.errors, [])}
         onClose={closeModal}
         onSubmit={handleMenuItemCreate}
+        open={params.action === "add-item"}
       />
       <MenuItemDialog
-        open={params.action === "edit-item"}
+        confirmButtonState={menuItemUpdateOpts.status}
         errors={maybe(() => menuItemUpdateOpts.data.menuItemUpdate.errors, [])}
         initial={initialMenuItemUpdateFormData}
         initialDisplayValue={getInitialMenuItemLabel(menuItem)}
-        confirmButtonState={menuItemUpdateOpts.status}
-        disabled={menuItemUpdateOpts.loading}
         onClose={closeModal}
         onSubmit={handleMenuItemUpdate}
+        open={params.action === "edit-item"}
       />
     </>
   );

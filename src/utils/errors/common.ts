@@ -1,5 +1,5 @@
 import { commonMessages } from "@dashboard/intl";
-import { defineMessages, IntlShape } from "react-intl";
+import { defineMessages, type IntlShape } from "react-intl";
 
 const commonErrorMessages = defineMessages({
   graphqlError: {
@@ -44,6 +44,10 @@ export function getCommonFormFieldErrorMessage<ErrorCode>(
         return intl.formatMessage(commonErrorMessages.invalid);
 
       default:
+        if (error.message) {
+          return error.message;
+        }
+
         return intl.formatMessage(commonErrorMessages.unknownError);
     }
   }

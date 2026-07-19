@@ -1,32 +1,30 @@
 // @ts-strict-ignore
+import { rippleTypePageCreateAttribute } from "@dashboard/attributes/ripples/typePageCreateAttribute";
 import { attributeUrl } from "@dashboard/attributes/urls";
+import { AttributeNameWithTypeIcon } from "@dashboard/components/AttributeInputTypeIcon/AttributeNameWithTypeIcon";
+import { ButtonGroupWithDropdown } from "@dashboard/components/ButtonGroupWithDropdown";
 import { DashboardCard } from "@dashboard/components/Card";
 import Checkbox from "@dashboard/components/Checkbox";
 import { iconSize, iconStrokeWidthBySize } from "@dashboard/components/icons";
-import ResponsiveTable from "@dashboard/components/ResponsiveTable";
+import { ResponsiveTable, tableStyles } from "@dashboard/components/ResponsiveTable";
 import { SortableTableBody, SortableTableRow } from "@dashboard/components/SortableTable";
 import { TableButtonWrapper } from "@dashboard/components/TableButtonWrapper/TableButtonWrapper";
 import TableHead from "@dashboard/components/TableHead";
-import TableRowLink from "@dashboard/components/TableRowLink";
-import { AttributeFragment, AttributeTypeEnum } from "@dashboard/graphql";
-import { renderCollection } from "@dashboard/misc";
-import { ListActions, ReorderAction } from "@dashboard/types";
+import { type AttributeFragment, AttributeTypeEnum } from "@dashboard/graphql";
+import { Ripple } from "@dashboard/ripples/components/Ripple";
+import { type ListActions, type ReorderAction } from "@dashboard/types";
 import { TableCell } from "@material-ui/core";
 import { makeStyles } from "@saleor/macaw-ui";
-import { Button, Skeleton } from "@saleor/macaw-ui-next";
+import { Box, Button, Skeleton, Text } from "@saleor/macaw-ui-next";
 import { Trash2 } from "lucide-react";
 import { FormattedMessage, useIntl } from "react-intl";
 
+import styles from "./PageTypeAttributes.module.css";
+
 const useStyles = makeStyles(
   {
-    colAction: {
-      "&:last-child": {
-        paddingRight: 0,
-      },
-      width: 80,
-    },
     colGrab: {
-      width: 60,
+      width: 40,
     },
     colName: {},
     colSlug: {
@@ -34,9 +32,6 @@ const useStyles = makeStyles(
     },
     link: {
       cursor: "pointer",
-    },
-    textLeft: {
-      textAlign: "left",
     },
   },
   { name: "PageTypeAttributes" },
@@ -47,6 +42,7 @@ interface PageTypeAttributesProps extends ListActions {
   disabled: boolean;
   type: string;
   onAttributeAssign: (type: AttributeTypeEnum) => void;
+  onAttributeCreate: (type: AttributeTypeEnum) => void;
   onAttributeReorder: ReorderAction;
   onAttributeUnassign: (id: string) => void;
 }
@@ -63,11 +59,15 @@ const PageTypeAttributes = (props: PageTypeAttributesProps) => {
     toolbar,
     type,
     onAttributeAssign,
+    onAttributeCreate,
     onAttributeReorder,
     onAttributeUnassign,
   } = props;
   const classes = useStyles(props);
   const intl = useIntl();
+  const attributeType = AttributeTypeEnum[type];
+  const handleAssignAttribute = () => onAttributeAssign(attributeType);
+  const handleCreateAttribute = () => onAttributeCreate(attributeType);
 
   return (
     <DashboardCard data-test-id="page-attributes">
@@ -80,25 +80,63 @@ const PageTypeAttributes = (props: PageTypeAttributesProps) => {
           })}
         </DashboardCard.Title>
         <DashboardCard.Toolbar>
-          <Button
-            variant="secondary"
-            onClick={() => onAttributeAssign(AttributeTypeEnum[type])}
-            data-test-id="assign-attributes"
-          >
-            <FormattedMessage id="uxPpRx" defaultMessage="Assign attribute" description="button" />
-          </Button>
+          <Box position="relative">
+            <ButtonGroupWithDropdown
+              variant="secondary"
+              disabled={disabled}
+              onClick={handleAssignAttribute}
+              testId="assign-attributes"
+              options={[
+                {
+                  label: intl.formatMessage({
+                    id: "N+Omth",
+                    defaultMessage: "Create attribute",
+                    description: "create attribute from model type, button",
+                  }),
+                  testId: "create-attribute",
+                  onSelect: handleCreateAttribute,
+                },
+              ]}
+            >
+              <FormattedMessage
+                id="uxPpRx"
+                defaultMessage="Assign attribute"
+                description="button"
+              />
+            </ButtonGroupWithDropdown>
+            <Box position="absolute" __top="-4px" __right="-4px">
+              <Ripple model={rippleTypePageCreateAttribute} />
+            </Box>
+          </Box>
         </DashboardCard.Toolbar>
       </DashboardCard.Header>
       <DashboardCard.Content>
-        <ResponsiveTable>
-          <colgroup>
-            <col className={classes.colGrab} />
-            <col />
-            <col className={classes.colName} />
-            <col className={classes.colSlug} />
-            <col className={classes.colAction} />
-          </colgroup>
-          {attributes?.length > 0 && (
+        {attributes === undefined ? (
+          <Skeleton />
+        ) : attributes.length === 0 ? (
+          <Box
+            className={styles.emptyState}
+            borderRadius={4}
+            borderColor="default1"
+            borderWidth={1}
+            padding={4}
+            display="flex"
+            flexDirection="column"
+            alignItems="center"
+          >
+            <Text size={2} color="default2" textAlign="center">
+              <FormattedMessage id="ztQgD8" defaultMessage="No attributes found" />
+            </Text>
+          </Box>
+        ) : (
+          <ResponsiveTable>
+            <colgroup>
+              <col className={classes.colGrab} />
+              <col />
+              <col className={classes.colName} />
+              <col className={classes.colSlug} />
+              <col className={tableStyles.colAction} />
+            </colgroup>
             <TableHead
               colSpan={numberOfColumns}
               disabled={disabled}
@@ -120,11 +158,8 @@ const PageTypeAttributes = (props: PageTypeAttributesProps) => {
               </TableCell>
               <TableCell />
             </TableHead>
-          )}
-          <SortableTableBody onSortEnd={onAttributeReorder}>
-            {renderCollection(
-              attributes,
-              (attribute, attributeIndex) => {
+            <SortableTableBody onSortEnd={onAttributeReorder}>
+              {attributes?.map((attribute, attributeIndex) => {
                 const isSelected = attribute ? isChecked(attribute.id) : false;
 
                 return (
@@ -146,12 +181,19 @@ const PageTypeAttributes = (props: PageTypeAttributesProps) => {
                       />
                     </TableCell>
                     <TableCell className={classes.colName} data-test-id="name">
-                      {attribute?.name || <Skeleton />}
+                      {attribute?.name ? (
+                        <AttributeNameWithTypeIcon
+                          name={attribute.name}
+                          inputType={attribute.inputType}
+                        />
+                      ) : (
+                        <Skeleton />
+                      )}
                     </TableCell>
                     <TableCell className={classes.colSlug} data-test-id="slug">
                       {attribute?.slug || <Skeleton />}
                     </TableCell>
-                    <TableCell className={classes.colAction}>
+                    <TableCell className={tableStyles.colAction}>
                       <TableButtonWrapper>
                         <Button
                           icon={
@@ -160,24 +202,18 @@ const PageTypeAttributes = (props: PageTypeAttributesProps) => {
                               strokeWidth={iconStrokeWidthBySize.small}
                             />
                           }
-                          variant="secondary"
+                          variant="tertiary"
+                          disabled={disabled}
                           onClick={() => onAttributeUnassign(attribute.id)}
                         />
                       </TableButtonWrapper>
                     </TableCell>
                   </SortableTableRow>
                 );
-              },
-              () => (
-                <TableRowLink>
-                  <TableCell colSpan={numberOfColumns}>
-                    <FormattedMessage id="ztQgD8" defaultMessage="No attributes found" />
-                  </TableCell>
-                </TableRowLink>
-              ),
-            )}
-          </SortableTableBody>
-        </ResponsiveTable>
+              })}
+            </SortableTableBody>
+          </ResponsiveTable>
+        )}
       </DashboardCard.Content>
     </DashboardCard>
   );

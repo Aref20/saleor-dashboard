@@ -1,12 +1,14 @@
 // @ts-strict-ignore
-import { useUser } from "@dashboard/auth";
 import { hasPermission } from "@dashboard/auth/misc";
-import { ChannelCollectionData } from "@dashboard/channels/utils";
-import { collectionListPath, CollectionUrlQueryParams } from "@dashboard/collections/urls";
+import { useUser } from "@dashboard/auth/useUser";
+import { type ChannelCollectionData } from "@dashboard/channels/utils";
+import { defaultGraphiQLQuery } from "@dashboard/collections/queries";
+import { collectionListPath, type CollectionUrlQueryParams } from "@dashboard/collections/urls";
 import { TopNav } from "@dashboard/components/AppLayout/TopNav";
 import CardSpacer from "@dashboard/components/CardSpacer";
 import ChannelsAvailabilityCard from "@dashboard/components/ChannelsAvailabilityCard";
-import { ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
+import { type ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
+import { useDevModeContext } from "@dashboard/components/DevModePanel/hooks";
 import { DetailPageLayout } from "@dashboard/components/Layouts";
 import { Metadata } from "@dashboard/components/Metadata/Metadata";
 import { Savebar } from "@dashboard/components/Savebar";
@@ -16,25 +18,25 @@ import { extensionMountPoints } from "@dashboard/extensions/extensionMountPoints
 import { getExtensionsItemsForCollectionDetails } from "@dashboard/extensions/getExtensionsItems";
 import { useExtensions } from "@dashboard/extensions/hooks/useExtensions";
 import {
-  CollectionChannelListingErrorFragment,
-  CollectionDetailsQuery,
-  CollectionErrorFragment,
+  type CollectionChannelListingErrorFragment,
+  type CollectionDetailsQuery,
+  type CollectionErrorFragment,
   PermissionEnum,
 } from "@dashboard/graphql";
 import { useBackLinkWithState } from "@dashboard/hooks/useBackLinkWithState";
-import { SubmitPromise } from "@dashboard/hooks/useForm";
+import { type SubmitPromise } from "@dashboard/hooks/useForm";
 import useNavigator from "@dashboard/hooks/useNavigator";
 import { TranslationsButton } from "@dashboard/translations/components/TranslationsButton/TranslationsButton";
 import { languageEntityUrl, TranslatableEntities } from "@dashboard/translations/urls";
 import { useCachedLocales } from "@dashboard/translations/useCachedLocales";
-import { Box, Divider } from "@saleor/macaw-ui-next";
-import { useIntl } from "react-intl";
+import { Divider } from "@saleor/macaw-ui-next";
+import { defineMessages, useIntl } from "react-intl";
 
-import { ChannelProps, PageListProps } from "../../../types";
+import { type ChannelProps, type PageListProps } from "../../../types";
 import CollectionDetails from "../CollectionDetails/CollectionDetails";
 import { CollectionImage } from "../CollectionImage/CollectionImage";
 import CollectionProducts from "../CollectionProducts/CollectionProducts";
-import CollectionUpdateForm, { CollectionUpdateData } from "./form";
+import CollectionUpdateForm, { type CollectionUpdateData } from "./form";
 
 interface CollectionDetailsPageProps extends PageListProps, ChannelProps {
   channelsCount: number;
@@ -51,6 +53,13 @@ interface CollectionDetailsPageProps extends PageListProps, ChannelProps {
   openChannelsModal: () => void;
   params: CollectionUrlQueryParams;
 }
+
+const messages = defineMessages({
+  openGraphiQL: {
+    id: "iSnXTt",
+    defaultMessage: "Open this collection in GraphiQL",
+  },
+});
 
 const CollectionDetailsPage = ({
   channelsCount,
@@ -85,6 +94,12 @@ const CollectionDetailsPage = ({
     COLLECTION_DETAILS_MORE_ACTIONS,
     collection?.id,
   );
+  const context = useDevModeContext();
+  const openPlaygroundURL = () => {
+    context.setDevModeContent(defaultGraphiQLQuery);
+    context.setVariables(`{ "id": "${collection?.id}" }`);
+    context.setDevModeVisibility(true);
+  };
 
   return (
     <CollectionUpdateForm
@@ -110,11 +125,17 @@ const CollectionDetailsPage = ({
                 }
               />
             )}
-            {extensionMenuItems.length > 0 && (
-              <Box marginLeft={3}>
-                <TopNav.Menu items={[...extensionMenuItems]} dataTestId="menu" />
-              </Box>
-            )}
+            <TopNav.Menu
+              items={[
+                ...extensionMenuItems,
+                {
+                  label: intl.formatMessage(messages.openGraphiQL),
+                  onSelect: openPlaygroundURL,
+                  testId: "graphiql-redirect",
+                },
+              ]}
+              dataTestId="menu"
+            />
           </TopNav>
           <DetailPageLayout.Content>
             <CollectionDetails data={data} disabled={disabled} errors={errors} onChange={change} />
@@ -148,6 +169,7 @@ const CollectionDetailsPage = ({
               titlePlaceholder={collection?.name}
               onChange={change}
             />
+            <CardSpacer />
           </DetailPageLayout.Content>
           <DetailPageLayout.RightSidebar>
             <div>

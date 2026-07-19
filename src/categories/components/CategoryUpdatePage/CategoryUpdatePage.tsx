@@ -1,9 +1,11 @@
-import { useUser } from "@dashboard/auth";
 import { hasPermission } from "@dashboard/auth/misc";
+import { useUser } from "@dashboard/auth/useUser";
+import { defaultGraphiQLQuery } from "@dashboard/categories/queries";
 import { categoryListPath, categoryUrl } from "@dashboard/categories/urls";
 import { TopNav } from "@dashboard/components/AppLayout/TopNav";
 import { CardSpacer } from "@dashboard/components/CardSpacer";
-import { ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
+import { type ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
+import { useDevModeContext } from "@dashboard/components/DevModePanel/hooks";
 import { DetailPageLayout } from "@dashboard/components/Layouts";
 import { Metadata } from "@dashboard/components/Metadata/Metadata";
 import { Savebar } from "@dashboard/components/Savebar";
@@ -12,23 +14,30 @@ import { Tab, TabContainer } from "@dashboard/components/Tab";
 import { extensionMountPoints } from "@dashboard/extensions/extensionMountPoints";
 import { getExtensionsItemsForCategoryDetails } from "@dashboard/extensions/getExtensionsItems";
 import { useExtensions } from "@dashboard/extensions/hooks/useExtensions";
-import { CategoryDetailsQuery, PermissionEnum, ProductErrorFragment } from "@dashboard/graphql";
+import {
+  type CategoryDetailsQuery,
+  PermissionEnum,
+  type ProductErrorFragment,
+} from "@dashboard/graphql";
 import { useBackLinkWithState } from "@dashboard/hooks/useBackLinkWithState";
-import { SubmitPromise } from "@dashboard/hooks/useForm";
+import { type SubmitPromise } from "@dashboard/hooks/useForm";
 import useNavigator from "@dashboard/hooks/useNavigator";
 import { TranslationsIcon } from "@dashboard/icons/Translations";
 import { TranslationsButton } from "@dashboard/translations/components/TranslationsButton/TranslationsButton";
 import { languageEntityUrl, TranslatableEntities } from "@dashboard/translations/urls";
 import { useCachedLocales } from "@dashboard/translations/useCachedLocales";
-import { Box, sprinkles } from "@saleor/macaw-ui-next";
-import { FormattedMessage, useIntl } from "react-intl";
+import { mapEdgesToItems } from "@dashboard/utils/maps";
+import { Box, sprinkles, Text } from "@saleor/macaw-ui-next";
+import { type Dispatch, Fragment, type SetStateAction } from "react";
+import { defineMessages, FormattedMessage, useIntl } from "react-intl";
+import { Link } from "react-router-dom";
 
-import { ListProps, ListViews, RelayToFlat } from "../../../types";
+import { type ListProps, type ListViews, type RelayToFlat } from "../../../types";
 import CategoryDetailsForm from "../../components/CategoryDetailsForm";
 import CategoryBackground from "../CategoryBackground";
 import { CategoryProducts } from "../CategoryProducts";
 import { CategorySubcategories } from "../CategorySubcategories";
-import CategoryUpdateForm, { CategoryUpdateData } from "./form";
+import CategoryUpdateForm, { type CategoryUpdateData } from "./form";
 
 export enum CategoryPageTab {
   categories = "categories",
@@ -52,10 +61,21 @@ interface CategoryUpdatePageProps
   onCategoriesDelete: () => void;
   onProductsDelete: () => void;
   onSelectProductsIds: (ids: number[], clearSelection: () => void) => void;
-  onSelectCategoriesIds: (ids: number[], clearSelection: () => void) => void;
+  selectedCategoryIds: string[];
+  setSelectedCategoryIds: Dispatch<SetStateAction<string[]>>;
+  clearCategoryRowSelection: () => void;
+  excludeCategoryFromSelected: (ids: string[]) => void;
+  setClearCategoryDatagridRowSelectionCallback: (callback: () => void) => void;
   onImageUpload: (file: File | null) => any;
   onDelete: () => any;
 }
+
+const messages = defineMessages({
+  openGraphiQL: {
+    id: "qNpzxl",
+    defaultMessage: "Open this category in GraphiQL",
+  },
+});
 
 const CategoriesTab = Tab(CategoryPageTab.categories);
 const ProductsTab = Tab(CategoryPageTab.products);
@@ -74,10 +94,14 @@ export const CategoryUpdatePage = ({
   onSubmit,
   onImageDelete,
   onImageUpload,
-  onSelectCategoriesIds,
   onCategoriesDelete,
   onProductsDelete,
   onSelectProductsIds,
+  selectedCategoryIds,
+  setSelectedCategoryIds,
+  clearCategoryRowSelection,
+  excludeCategoryFromSelected,
+  setClearCategoryDatagridRowSelectionCallback,
   settings,
   onUpdateListSettings,
 }: CategoryUpdatePageProps) => {
@@ -98,12 +122,39 @@ export const CategoryUpdatePage = ({
     CATEGORY_DETAILS_MORE_ACTIONS,
     categoryId,
   );
+  const context = useDevModeContext();
+  const openPlaygroundURL = () => {
+    context.setDevModeContent(defaultGraphiQLQuery);
+    context.setVariables(`{ "id": "${category?.id}" }`);
+    context.setDevModeVisibility(true);
+  };
+
+  const ancestors = mapEdgesToItems(category?.ancestors);
+  const breadcrumb =
+    ancestors && ancestors.length > 0 ? (
+      <Box display="flex" alignItems="center" gap={1}>
+        {ancestors.map((ancestor, index) => (
+          <Fragment key={ancestor.id}>
+            {index > 0 && (
+              <Text size={2} color="default2">
+                /
+              </Text>
+            )}
+            <Link to={categoryUrl(ancestor.id)} style={{ textDecoration: "none" }}>
+              <Text size={2} color="default2" textDecoration={{ hover: "underline" }}>
+                {ancestor.name}
+              </Text>
+            </Link>
+          </Fragment>
+        ))}
+      </Box>
+    ) : undefined;
 
   return (
     <CategoryUpdateForm category={category} onSubmit={onSubmit} disabled={disabled}>
       {({ data, change, handlers, submit, isSaveDisabled }) => (
         <DetailPageLayout gridTemplateColumns={1}>
-          <TopNav href={backHref} title={category?.name}>
+          <TopNav href={backHref} title={category?.name} subtitleTop={breadcrumb}>
             {canTranslate && (
               <TranslationsButton
                 variant="secondary"
@@ -119,11 +170,17 @@ export const CategoryUpdatePage = ({
                 }
               />
             )}
-            {extensionMenuItems.length > 0 && (
-              <Box marginLeft={3}>
-                <TopNav.Menu items={[...extensionMenuItems]} dataTestId="menu" />
-              </Box>
-            )}
+            <TopNav.Menu
+              items={[
+                ...extensionMenuItems,
+                {
+                  label: intl.formatMessage(messages.openGraphiQL),
+                  onSelect: openPlaygroundURL,
+                  testId: "graphiql-redirect",
+                },
+              ]}
+              dataTestId="menu"
+            />
           </TopNav>
           <DetailPageLayout.Content>
             <CategoryDetailsForm
@@ -202,9 +259,13 @@ export const CategoryUpdatePage = ({
                 onUpdateListSettings={onUpdateListSettings}
                 settings={settings}
                 subcategories={subcategories!}
-                onCategoriesDelete={onCategoriesDelete}
-                onSelectCategoriesIds={onSelectCategoriesIds}
                 categoryId={categoryId}
+                selectedCategoryIds={selectedCategoryIds}
+                setSelectedCategoryIds={setSelectedCategoryIds}
+                clearRowSelection={clearCategoryRowSelection}
+                excludeFromSelected={excludeCategoryFromSelected}
+                setClearDatagridRowSelectionCallback={setClearCategoryDatagridRowSelectionCallback}
+                onCategoriesDelete={onCategoriesDelete}
               />
             )}
 

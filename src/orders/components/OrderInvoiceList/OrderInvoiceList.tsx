@@ -1,9 +1,10 @@
 // @ts-strict-ignore
 import { DashboardCard } from "@dashboard/components/Card";
-import Date from "@dashboard/components/Date";
-import ResponsiveTable from "@dashboard/components/ResponsiveTable";
+import { Date } from "@dashboard/components/Date/Date";
+import { Placeholder } from "@dashboard/components/Placeholder";
+import { ResponsiveTable } from "@dashboard/components/ResponsiveTable";
 import TableRowLink from "@dashboard/components/TableRowLink";
-import { InvoiceFragment } from "@dashboard/graphql";
+import { type InvoiceFragment } from "@dashboard/graphql";
 import { buttonMessages } from "@dashboard/intl";
 import { TableBody, TableCell } from "@material-ui/core";
 import { makeStyles } from "@saleor/macaw-ui";
@@ -53,7 +54,7 @@ const OrderInvoiceList = (props: OrderInvoiceListProps) => {
   return (
     <DashboardCard className={classes.card}>
       <DashboardCard.Header>
-        <DashboardCard.Title size={6} fontWeight="medium">
+        <DashboardCard.Title>
           {intl.formatMessage({
             id: "Gzg8hy",
             defaultMessage: "Invoices",
@@ -76,9 +77,9 @@ const OrderInvoiceList = (props: OrderInvoiceListProps) => {
         {!generatedInvoices ? (
           <Skeleton />
         ) : !generatedInvoices?.length ? (
-          <Text color="default2">
+          <Placeholder>
             <FormattedMessage id="hPB89Y" defaultMessage="No invoices to be shown" />
-          </Text>
+          </Placeholder>
         ) : (
           <ResponsiveTable className={classes.invoicesTable}>
             <TableBody className={classes.invoicesTableBody}>

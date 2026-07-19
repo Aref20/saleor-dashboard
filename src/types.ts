@@ -1,9 +1,9 @@
-import { FetchResult, MutationResult } from "@apollo/client";
-import { ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
-import { UserPermissionFragment } from "@dashboard/graphql";
-import { Option } from "@saleor/macaw-ui-next";
+import { type FetchResult, type MutationResult } from "@apollo/client";
+import { type ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
+import { type UserPermissionFragment } from "@dashboard/graphql";
+import { type Option } from "@saleor/macaw-ui-next";
 
-import { FilterElement, IFilter } from "./components/Filter/types";
+import { type FilterElement, type IFilter } from "./components/Filter/types";
 
 export interface UserError {
   field: string | null;
@@ -15,9 +15,16 @@ export interface DialogProps {
   onClose: () => void;
 }
 
+export type OrderDetailsViewMode = "timeline" | "matrix";
+
 export interface ListSettings<TColumn extends string = string> {
   columns?: TColumn[];
   rowNumber: number;
+}
+
+export interface OrderDetailsListSettings extends ListSettings {
+  viewMode?: OrderDetailsViewMode;
+  showCanceledFulfillments?: boolean;
 }
 
 export enum ListViews {
@@ -32,6 +39,7 @@ export enum ListViews {
   NAVIGATION_LIST = "NAVIGATION_LIST",
   ORDER_LIST = "ORDER_LIST",
   ORDER_DETAILS_LIST = "ORDER_DETAILS_LIST",
+  ORDER_LINE_MATRIX_LIST = "ORDER_LINE_MATRIX_LIST",
   ORDER_DRAFT_DETAILS_LIST = "ORDER_DRAFT_DETAILS_LIST",
   PAGES_LIST = "PAGES_LIST",
   PAGE_TYPES_LIST = "PAGE_TYPES_LIST",
@@ -129,6 +137,7 @@ export interface FilterProps<TKeys extends string> {
 
 export interface FilterPresetsProps {
   selectedFilterPreset: number | undefined;
+  builtInFilterPresets?: string[];
   filterPresets: string[];
   onFilterPresetsAll: () => void;
   onFilterPresetChange: (id: number) => void;

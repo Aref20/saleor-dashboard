@@ -1,10 +1,13 @@
-import { ConfirmButton, ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
+import BackButton from "@dashboard/components/BackButton";
+import {
+  ConfirmButton,
+  type ConfirmButtonTransitionState,
+} from "@dashboard/components/ConfirmButton";
 import { DashboardModal } from "@dashboard/components/Modal";
-import { Rule } from "@dashboard/discounts/models";
+import { type Rule } from "@dashboard/discounts/models";
 import { buttonMessages } from "@dashboard/intl";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button } from "@saleor/macaw-ui-next";
-import * as React from "react";
+import { type ReactNode, useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { FormattedMessage, useIntl } from "react-intl";
 
@@ -14,50 +17,71 @@ import { getDefaultValue } from "./defaultFormValues";
 import { getValidationSchema } from "./validationSchema";
 
 interface RuleFormModalProps {
-  children: React.ReactNode;
+  children: ReactNode;
+  confirmButtonState: ConfirmButtonTransitionState;
+  initialFormValues?: Rule | null;
   onClose: () => void;
   onSubmit: (data: Rule) => void;
-  confimButtonState: ConfirmButtonTransitionState;
-  initialFormValues?: Rule | null;
 }
 
 export const RuleFormModal = ({
-  onClose,
-  initialFormValues,
-  confimButtonState,
   children,
+  confirmButtonState,
+  initialFormValues,
+  onClose,
   onSubmit,
-}: RuleFormModalProps) => {
+}: RuleFormModalProps): JSX.Element => {
   const intl = useIntl();
+  const isSubmittingRef = useRef(false);
   const { discountType } = useDiscountRulesContext();
   const methods = useForm<Rule>({
     mode: "onBlur",
-    values: initialFormValues || getDefaultValue(discountType),
     resolver: zodResolver(getValidationSchema(intl)),
+    values: initialFormValues || getDefaultValue(discountType),
   });
+  const isSubmitting = confirmButtonState === "loading";
+
+  isSubmittingRef.current = isSubmitting;
+
+  const handleClose = (): void => {
+    if (isSubmittingRef.current) {
+      return;
+    }
+
+    onClose();
+  };
 
   return (
-    <DashboardModal open={true} onChange={onClose}>
-      <DashboardModal.Content size="sm" data-test-id="add-rule-dialog">
-        <DashboardModal.Header>
-          <FormattedMessage {...(initialFormValues ? messages.editRule : messages.addRule)} />
-        </DashboardModal.Header>
-        <FormProvider {...methods}>
-          <form onSubmit={methods.handleSubmit(onSubmit)}>{children}</form>
-        </FormProvider>
-        <DashboardModal.Actions>
-          <Button onClick={onClose} variant="secondary">
-            <FormattedMessage {...buttonMessages.close} />
-          </Button>
-          <ConfirmButton
-            data-test-id="saveRuleButton"
-            transitionState={confimButtonState}
-            onClick={methods.handleSubmit(onSubmit)}
+    <DashboardModal onChange={handleClose} open={true}>
+      <FormProvider {...methods}>
+        <DashboardModal.Content data-test-id="add-rule-dialog" size="md">
+          <DashboardModal.ContextHeader
+            description={<FormattedMessage {...messages.ruleModalSubtitle} />}
           >
-            <FormattedMessage {...buttonMessages.save} />
-          </ConfirmButton>
-        </DashboardModal.Actions>
-      </DashboardModal.Content>
+            <FormattedMessage {...(initialFormValues ? messages.editRule : messages.addRule)} />
+          </DashboardModal.ContextHeader>
+
+          <DashboardModal.Body fill>
+            <DashboardModal.Inset>
+              <form onSubmit={methods.handleSubmit(onSubmit)}>{children}</form>
+            </DashboardModal.Inset>
+          </DashboardModal.Body>
+
+          <DashboardModal.Actions>
+            <BackButton disabled={isSubmitting} onClick={handleClose} />
+            <ConfirmButton
+              data-test-id="saveRuleButton"
+              disabled={isSubmitting}
+              onClick={methods.handleSubmit(onSubmit)}
+              transitionState={confirmButtonState}
+            >
+              <FormattedMessage {...buttonMessages.save} />
+            </ConfirmButton>
+          </DashboardModal.Actions>
+        </DashboardModal.Content>
+      </FormProvider>
     </DashboardModal>
   );
 };
+
+RuleFormModal.displayName = "RuleFormModal";

@@ -3,18 +3,20 @@ import {
   getReferenceAttributeEntityTypeFromAttribute,
   handleMetadataReferenceAssignment,
 } from "@dashboard/attributes/utils/data";
-import { useUser } from "@dashboard/auth";
 import { hasPermission } from "@dashboard/auth/misc";
-import { ChannelData } from "@dashboard/channels/utils";
+import { useUser } from "@dashboard/auth/useUser";
+import { type ChannelData } from "@dashboard/channels/utils";
 import { TopNav } from "@dashboard/components/AppLayout/TopNav";
-import AssignAttributeValueDialog from "@dashboard/components/AssignAttributeValueDialog";
-import { AttributeInput, Attributes } from "@dashboard/components/Attributes";
+import AssignAttributeValueDialog, {
+  type AssignAttributeValueDialogFilterChangeMap,
+} from "@dashboard/components/AssignAttributeValueDialog";
+import { type AttributeInput, Attributes } from "@dashboard/components/Attributes";
 import CardSpacer from "@dashboard/components/CardSpacer";
-import ChannelsAvailabilityCard from "@dashboard/components/ChannelsAvailabilityCard";
-import { ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
+import { type ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
 import { useDevModeContext } from "@dashboard/components/DevModePanel/hooks";
 import { DetailPageLayout } from "@dashboard/components/Layouts";
-import { Metadata } from "@dashboard/components/Metadata/Metadata";
+import { type InitialPageConstraints } from "@dashboard/components/ModalFilters/entityConfigs/ModalPageFilterProvider";
+import { type InitialConstraints } from "@dashboard/components/ModalFilters/entityConfigs/ModalProductFilterProvider";
 import { Savebar } from "@dashboard/components/Savebar";
 import { SeoForm } from "@dashboard/components/SeoForm";
 import { useActiveAppExtension } from "@dashboard/extensions/components/AppExtensionContext/AppExtensionContextProvider";
@@ -23,55 +25,67 @@ import { extensionMountPoints } from "@dashboard/extensions/extensionMountPoints
 import { getExtensionsItemsForProductDetails } from "@dashboard/extensions/getExtensionsItems";
 import { useExtensions } from "@dashboard/extensions/hooks/useExtensions";
 import {
-  ChannelFragment,
+  type ChannelFragment,
   PermissionEnum,
-  ProductChannelListingErrorFragment,
-  ProductDetailsQuery,
-  ProductDetailsVariantFragment,
-  ProductErrorFragment,
-  ProductErrorWithAttributesFragment,
-  ProductFragment,
-  RefreshLimitsQuery,
-  SearchAttributeValuesQuery,
-  SearchCategoriesQuery,
-  SearchCollectionsQuery,
-  SearchPagesQuery,
-  SearchProductsQuery,
-  TaxClassBaseFragment,
+  type ProductChannelListingErrorFragment,
+  type ProductDetailsQuery,
+  type ProductDetailsVariantFragment,
+  type ProductErrorFragment,
+  type ProductErrorWithAttributesFragment,
+  type ProductFragment,
+  type ProductVariantBulkCreateInput,
+  type RefreshLimitsQuery,
+  type SearchAttributeValuesQuery,
+  type SearchCategoriesQuery,
+  type SearchCollectionsQuery,
+  type SearchPagesQuery,
+  type SearchProductsQuery,
+  type TaxClassBaseFragment,
 } from "@dashboard/graphql";
 import { useBackLinkWithState } from "@dashboard/hooks/useBackLinkWithState";
-import { FormChange, SubmitPromise } from "@dashboard/hooks/useForm";
+import { type FormChange, type SubmitPromise } from "@dashboard/hooks/useForm";
 import useNavigator from "@dashboard/hooks/useNavigator";
 import useStateFromProps from "@dashboard/hooks/useStateFromProps";
 import { maybe } from "@dashboard/misc";
-import ProductExternalMediaDialog from "@dashboard/products/components/ProductExternalMediaDialog";
+import { ProductExternalMediaDialog } from "@dashboard/products/components/ProductExternalMediaDialog/ProductExternalMediaDialog";
 import { ProductOrganization } from "@dashboard/products/components/ProductOrganization/ProductOrganization";
 import { mapByChannel } from "@dashboard/products/components/ProductUpdatePage/utils";
 import { defaultGraphiQLQuery } from "@dashboard/products/queries";
+import { rippleProductMetadata } from "@dashboard/products/ripples/productMetadata";
 import { productImageUrl, productListPath, productListUrl } from "@dashboard/products/urls";
-import { ChoiceWithAncestors, getChoicesWithAncestors } from "@dashboard/products/utils/utils";
-import { ProductVariantListError } from "@dashboard/products/views/ProductUpdate/handlers/errors";
-import { UseProductUpdateHandlerError } from "@dashboard/products/views/ProductUpdate/handlers/useProductUpdateHandler";
+import { type ChoiceWithAncestors, getChoicesWithAncestors } from "@dashboard/products/utils/utils";
+import { type ProductVariantListError } from "@dashboard/products/views/ProductUpdate/handlers/errors";
+import { type UseProductUpdateHandlerError } from "@dashboard/products/views/ProductUpdate/handlers/useProductUpdateHandler";
+import { productTypeUrl } from "@dashboard/productTypes/urls";
 import { TranslationsButton } from "@dashboard/translations/components/TranslationsButton/TranslationsButton";
 import { productUrl as createTranslateProductUrl } from "@dashboard/translations/urls";
 import { useCachedLocales } from "@dashboard/translations/useCachedLocales";
-import { FetchMoreProps, RelayToFlat } from "@dashboard/types";
-import { UseRichTextResult } from "@dashboard/utils/richText/useRichText";
-import { OutputData } from "@editorjs/editorjs";
-import { Box, Divider, Option } from "@saleor/macaw-ui-next";
+import { type FetchMoreProps, type RelayToFlat } from "@dashboard/types";
+import { type UseRichTextResult } from "@dashboard/utils/richText/useRichText";
+import { type OutputData } from "@editorjs/editorjs";
+import { Box, Divider, type Option } from "@saleor/macaw-ui-next";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 
-import { AttributeValuesMetadata, getChoices } from "../../utils/data";
+import { type AttributeValuesMetadata, getChoices } from "../../utils/data";
 import { ProductDetailsForm } from "../ProductDetailsForm";
+import { AvailabilityCard } from "../ProductDoctor/AvailabilityCard";
+import { useProductAvailabilityDiagnostics } from "../ProductDoctor/hooks/useProductAvailabilityDiagnostics";
+import { mapProductToDiagnosticData } from "../ProductDoctor/utils/mapProductToDiagnosticData";
 import ProductMedia from "../ProductMedia";
 import { ProductShipping } from "../ProductShipping";
-import ProductTaxes from "../ProductTaxes";
-import ProductVariants from "../ProductVariants";
+import { ProductTaxes } from "../ProductTaxes/ProductTaxes";
+import { type BulkCreateResult } from "../ProductVariantGenerator/types";
+import { ProductVariants } from "../ProductVariants/ProductVariants";
 import ProductUpdateForm from "./form";
 import { messages } from "./messages";
 import ProductChannelsListingsDialog from "./ProductChannelsListingsDialog";
-import { ProductUpdateData, ProductUpdateHandlers, ProductUpdateSubmitData } from "./types";
+import { ProductDetailsTitle } from "./Title";
+import {
+  type ProductUpdateData,
+  type ProductUpdateHandlers,
+  type ProductUpdateSubmitData,
+} from "./types";
 
 interface ProductUpdatePageProps {
   channels: ChannelFragment[];
@@ -90,7 +104,7 @@ interface ProductUpdatePageProps {
   variants: ProductDetailsVariantFragment[];
   media: ProductFragment["media"];
   product?: ProductDetailsQuery["product"];
-  header: string;
+  loading?: boolean;
   saveButtonBarState: ConfirmButtonTransitionState;
   taxClasses: TaxClassBaseFragment[];
   fetchMoreTaxClasses: FetchMoreProps;
@@ -121,10 +135,14 @@ interface ProductUpdatePageProps {
   onVariantShow: (id: string) => void;
   onAttributeSelectBlur: () => void;
   onDelete: () => any;
+  onShowMetadata: () => void;
   onImageReorder?: (event: { oldIndex: number; newIndex: number }) => any;
   onImageUpload: (file: File) => any;
-  onMediaUrlUpload: (mediaUrl: string) => any;
+  onMediaUrlUpload: (mediaUrl: string) => SubmitPromise<ProductErrorFragment[]>;
   onSeoClick?: () => any;
+  onFilterChange?: AssignAttributeValueDialogFilterChangeMap;
+  onBulkCreateVariants?: (inputs: ProductVariantBulkCreateInput[]) => Promise<BulkCreateResult>;
+  initialConstraints?: InitialConstraints & InitialPageConstraints;
 }
 
 const ProductUpdatePage = ({
@@ -143,9 +161,9 @@ const ProductUpdatePage = ({
   fetchMoreCategories,
   fetchMoreCollections,
   media,
-  header,
   limits,
   product,
+  loading,
   saveButtonBarState,
   variants,
   taxClasses,
@@ -155,6 +173,7 @@ const ProductUpdatePage = ({
   referenceCategories = [],
   referenceCollections = [],
   onDelete,
+  onShowMetadata,
   onImageDelete,
   onImageReorder,
   onImageUpload,
@@ -179,6 +198,9 @@ const ProductUpdatePage = ({
   refetch,
   onCloseDialog,
   onAttributeSelectBlur,
+  onFilterChange,
+  onBulkCreateVariants,
+  initialConstraints,
 }: ProductUpdatePageProps) => {
   // Cache inner form data so it can be passed into App when modal is opened
   const dataCache = useRef<ProductUpdateData | null>(null);
@@ -249,14 +271,43 @@ const ProductUpdatePage = ({
     productId: productId,
     productSlug: product?.slug,
   });
+  const showProductDetailsWidgets = PRODUCT_DETAILS_WIDGETS.length > 0 && !!productId;
   const context = useDevModeContext();
   const openPlaygroundURL = () => {
     context.setDevModeContent(defaultGraphiQLQuery);
     context.setVariables(`{ "id": "${product?.id}" }`);
     context.setDevModeVisibility(true);
   };
+  const canManageProductTypes =
+    user && hasPermission(PermissionEnum.MANAGE_PRODUCT_TYPES_AND_ATTRIBUTES, user);
+  const builtInMenuItems = useMemo(() => {
+    const items = [];
+
+    if (canManageProductTypes && product?.productType?.id) {
+      items.push({
+        label: intl.formatMessage(messages.openProductTypeSettings),
+        onSelect: () => navigate(productTypeUrl(product.productType.id)),
+        testId: "open-product-type-settings",
+      });
+    }
+
+    items.push({
+      label: intl.formatMessage(messages.openGraphiQL),
+      onSelect: openPlaygroundURL,
+      testId: "graphiql-redirect",
+    });
+
+    return items;
+  }, [canManageProductTypes, intl, navigate, product?.productType?.id]);
   const backLinkProductUrl = useBackLinkWithState({
     path: productListPath,
+  });
+
+  // Availability diagnostics for the new AvailabilityCard
+  const productDiagnosticData = useMemo(() => mapProductToDiagnosticData(product), [product]);
+  const availabilityDiagnostics = useProductAvailabilityDiagnostics({
+    product: productDiagnosticData,
+    enabled: Boolean(product),
   });
 
   const { attachFormState, active, framesByFormType } = useActiveAppExtension();
@@ -295,7 +346,8 @@ const ProductUpdatePage = ({
       const newProductDescription = productDescriptionField.value;
 
       // cache may be empty if editor was not used before sending event to app
-      const productDescriptionWithFallback = descriptionCache.current ?? product.description;
+      const productDescriptionWithFallback =
+        descriptionCache.current ?? (JSON.parse(product.description) as OutputData);
 
       try {
         const parsedEditorJs = JSON.parse(newProductDescription) as OutputData;
@@ -381,28 +433,6 @@ const ProductUpdatePage = ({
         // Store richText so it can be accessed from useEffect
         richTextRef.current = richText;
 
-        const availabilityCommonProps = {
-          managePermissions: [PermissionEnum.MANAGE_PRODUCTS],
-          messages: {
-            hiddenLabel: intl.formatMessage({
-              id: "saKXY3",
-              defaultMessage: "Not published",
-              description: "product label",
-            }),
-
-            visibleLabel: intl.formatMessage({
-              id: "qJedl0",
-              defaultMessage: "Published",
-              description: "product label",
-            }),
-          },
-          errors: channelsErrors,
-          allChannelsCount: channels?.length,
-          disabled,
-          onChange: handlers.changeChannels,
-          openModal: () => setChannelPickerOpen(true),
-        };
-
         dataCache.current = data;
 
         const byChannel = mapByChannel(channels);
@@ -413,208 +443,237 @@ const ProductUpdatePage = ({
           data.attributes,
         );
 
+        const productTaxes = (
+          <ProductTaxes
+            value={data.taxClassId}
+            disabled={disabled}
+            onChange={handlers.selectTaxClass}
+            taxClassDisplayName={selectedTaxClass}
+            taxClasses={taxClasses}
+            onFetchMore={fetchMoreTaxClasses}
+          />
+        );
+
         return (
-          <DetailPageLayout>
-            <TopNav href={backLinkProductUrl} title={header}>
-              {canTranslate && (
-                <TranslationsButton
-                  marginRight={3}
-                  onClick={() =>
-                    navigate(createTranslateProductUrl(lastUsedLocaleOrFallback, productId))
+          <>
+            <DetailPageLayout>
+              <TopNav
+                href={backLinkProductUrl}
+                title={<ProductDetailsTitle product={product} loading={loading} />}
+                actionsGap={3}
+              >
+                <TopNav.MetadataButton
+                  onClick={onShowMetadata}
+                  disabled={!product}
+                  data-test-id="show-product-metadata"
+                  title={intl.formatMessage(messages.editProductMetadata)}
+                  ripple={rippleProductMetadata}
+                />
+                {canTranslate && (
+                  <TranslationsButton
+                    onClick={() =>
+                      navigate(createTranslateProductUrl(lastUsedLocaleOrFallback, productId))
+                    }
+                  />
+                )}
+                <TopNav.Menu
+                  items={[...extensionMenuItems, ...builtInMenuItems]}
+                  dataTestId="menu"
+                />
+              </TopNav>
+
+              <DetailPageLayout.Content paddingBottom={10}>
+                <ProductDetailsForm
+                  data={data}
+                  disabled={disabled}
+                  errors={productErrors}
+                  onChange={change}
+                  onDescriptionChange={value => {
+                    descriptionCache.current = value;
+                  }}
+                />
+                <ProductMedia
+                  media={media}
+                  onImageDelete={onImageDelete}
+                  onImageReorder={onImageReorder}
+                  onImageUpload={onImageUpload}
+                  openMediaUrlModal={() => setMediaUrlModalStatus(true)}
+                  getImageEditUrl={imageId => productImageUrl(productId, imageId)}
+                />
+                {data.attributes.length > 0 && (
+                  <Attributes
+                    attributes={data.attributes}
+                    attributeValues={attributeValues}
+                    errors={productErrors}
+                    loading={disabled}
+                    disabled={disabled}
+                    onChange={handlers.selectAttribute}
+                    onMultiChange={handlers.selectAttributeMultiple}
+                    onFileChange={handlers.selectAttributeFile}
+                    onReferencesRemove={handlers.selectAttributeReference}
+                    onReferencesAddClick={onAssignReferencesClick}
+                    onReferencesReorder={handlers.reorderAttributeValue}
+                    fetchAttributeValues={fetchAttributeValues}
+                    fetchMoreAttributeValues={fetchMoreAttributeValues}
+                    onAttributeSelectBlur={onAttributeSelectBlur}
+                    richTextGetters={attributeRichTextGetters}
+                  />
+                )}
+                {isSimpleProduct && (
+                  <>
+                    <ProductShipping
+                      data={data}
+                      disabled={disabled}
+                      errors={productErrors}
+                      weightUnit={product?.weight?.unit}
+                      onChange={change}
+                    />
+                    <CardSpacer />
+                  </>
+                )}
+                <ProductVariants
+                  productId={productId}
+                  productTypeId={product?.productType.id ?? ""}
+                  productName={product?.name}
+                  errors={variantListErrors}
+                  channels={listings}
+                  limits={limits}
+                  variants={variants}
+                  variantAttributes={product?.productType.variantAttributes}
+                  selectionVariantAttributes={product?.productType.selectionVariantAttributes}
+                  nonSelectionVariantAttributes={product?.productType.nonSelectionVariantAttributes}
+                  hasVariants={hasVariants ?? false}
+                  onAttributeValuesSearch={onAttributeValuesSearch}
+                  onChange={handlers.changeVariants}
+                  onRowClick={onVariantShow}
+                  onBulkCreate={onBulkCreateVariants}
+                />
+                <CardSpacer />
+                <SeoForm
+                  errors={productErrors}
+                  title={data.seoTitle}
+                  titlePlaceholder={data.name}
+                  description={data.seoDescription}
+                  descriptionPlaceholder={""} // TODO: cast description to string
+                  slug={data.slug}
+                  slugPlaceholder={data.name}
+                  loading={disabled}
+                  onClick={onSeoClick}
+                  onChange={change}
+                  helperText={intl.formatMessage({
+                    id: "LKoIB1",
+                    defaultMessage:
+                      "Add search engine title and description to make this product easier to find",
+                  })}
+                />
+              </DetailPageLayout.Content>
+              <DetailPageLayout.RightSidebar>
+                <ProductOrganization
+                  canChangeType={false}
+                  hideProductType
+                  categories={categories}
+                  categoryInputDisplayValue={selectedCategory}
+                  collections={collections}
+                  collectionsInputDisplayValue={selectedCollections}
+                  data={data}
+                  disabled={disabled}
+                  errors={productOrganizationErrors}
+                  fetchCategories={fetchCategories}
+                  fetchCollections={fetchCollections}
+                  fetchMoreCategories={fetchMoreCategories}
+                  fetchMoreCollections={fetchMoreCollections}
+                  productType={product?.productType}
+                  onCategoryChange={handlers.selectCategory}
+                  onCollectionChange={handlers.selectCollection}
+                  selectedProductCategory={selectedProductCategory}
+                />
+                <AvailabilityCard
+                  diagnostics={availabilityDiagnostics}
+                  totalChannelsCount={channels?.length ?? 0}
+                  onManageClick={() => setChannelPickerOpen(true)}
+                  onChannelChange={handlers.changeChannels}
+                  disabled={disabled}
+                  formChannelData={data.channels.updateChannels}
+                  removeChannels={data.channels.removeChannels}
+                  channels={channels}
+                  errors={channelsErrors}
+                  productId={product?.id}
+                />
+                {showProductDetailsWidgets ? (
+                  <>
+                    {productTaxes}
+                    <CardSpacer />
+                    <Divider />
+                    <Box paddingBottom={52}>
+                      <AppWidgets
+                        extensions={PRODUCT_DETAILS_WIDGETS}
+                        params={{
+                          productId: productId,
+                          productSlug: product?.slug,
+                        }}
+                      />
+                    </Box>
+                  </>
+                ) : (
+                  <Box paddingBottom={52}>{productTaxes}</Box>
+                )}
+              </DetailPageLayout.RightSidebar>
+
+              <Savebar>
+                <Savebar.DeleteButton onClick={onDelete} />
+                <Savebar.Spacer />
+                <Savebar.CancelButton onClick={() => navigate(productListUrl())} />
+                <Savebar.ConfirmButton
+                  transitionState={saveButtonBarState}
+                  onClick={submit}
+                  disabled={isSaveDisabled}
+                />
+              </Savebar>
+
+              {canOpenAssignReferencesAttributeDialog && entityType && (
+                <AssignAttributeValueDialog
+                  entityType={entityType}
+                  confirmButtonState={"default"}
+                  products={referenceProducts}
+                  pages={referencePages}
+                  collections={referenceCollections}
+                  categories={referenceCategories}
+                  attribute={data.attributes.find(({ id }) => id === assignReferencesAttributeId)}
+                  hasMore={handlers.fetchMoreReferences?.hasMore}
+                  open={canOpenAssignReferencesAttributeDialog}
+                  onFetch={handlers.fetchReferences}
+                  onFetchMore={handlers.fetchMoreReferences?.onFetchMore}
+                  loading={handlers.fetchMoreReferences?.loading}
+                  onClose={onCloseDialog}
+                  onFilterChange={onFilterChange}
+                  initialConstraints={initialConstraints}
+                  onSubmit={attributeValues =>
+                    handleAssignReferenceAttribute(
+                      attributeValues.map(container => ({
+                        value: container.id,
+                        label: container.name,
+                      })),
+                      data,
+                      handlers,
+                    )
                   }
                 />
               )}
-              <TopNav.Menu
-                items={[
-                  ...extensionMenuItems,
-                  {
-                    label: intl.formatMessage(messages.openGraphiQL),
-                    onSelect: openPlaygroundURL,
-                    testId: "graphiql-redirect",
-                  },
-                ]}
-                dataTestId="menu"
-              />
-            </TopNav>
 
-            <DetailPageLayout.Content>
-              <ProductDetailsForm
+              <ProductExternalMediaDialog
+                onClose={() => setMediaUrlModalStatus(false)}
+                open={mediaUrlModalStatus}
+                onSubmit={onMediaUrlUpload}
+              />
+              <ProductChannelsListingsDialog
+                channels={channels}
                 data={data}
-                disabled={disabled}
-                errors={productErrors}
-                onChange={change}
-                onDescriptionChange={value => {
-                  descriptionCache.current = value;
-                }}
+                onClose={() => setChannelPickerOpen(false)}
+                open={channelPickerOpen}
+                onConfirm={handlers.updateChannelList}
               />
-              <ProductMedia
-                media={media}
-                onImageDelete={onImageDelete}
-                onImageReorder={onImageReorder}
-                onImageUpload={onImageUpload}
-                openMediaUrlModal={() => setMediaUrlModalStatus(true)}
-                getImageEditUrl={imageId => productImageUrl(productId, imageId)}
-              />
-              {data.attributes.length > 0 && (
-                <Attributes
-                  attributes={data.attributes}
-                  attributeValues={attributeValues}
-                  errors={productErrors}
-                  loading={disabled}
-                  disabled={disabled}
-                  onChange={handlers.selectAttribute}
-                  onMultiChange={handlers.selectAttributeMultiple}
-                  onFileChange={handlers.selectAttributeFile}
-                  onReferencesRemove={handlers.selectAttributeReference}
-                  onReferencesAddClick={onAssignReferencesClick}
-                  onReferencesReorder={handlers.reorderAttributeValue}
-                  fetchAttributeValues={fetchAttributeValues}
-                  fetchMoreAttributeValues={fetchMoreAttributeValues}
-                  onAttributeSelectBlur={onAttributeSelectBlur}
-                  richTextGetters={attributeRichTextGetters}
-                />
-              )}
-              {isSimpleProduct && (
-                <>
-                  <ProductShipping
-                    data={data}
-                    disabled={disabled}
-                    errors={productErrors}
-                    weightUnit={product?.weight?.unit}
-                    onChange={change}
-                  />
-                  <CardSpacer />
-                </>
-              )}
-              <ProductVariants
-                productId={productId}
-                productName={product?.name}
-                errors={variantListErrors}
-                channels={listings}
-                limits={limits}
-                variants={variants}
-                variantAttributes={product?.productType.variantAttributes}
-                onAttributeValuesSearch={onAttributeValuesSearch}
-                onChange={handlers.changeVariants}
-                onRowClick={onVariantShow}
-              />
-              <CardSpacer />
-              <SeoForm
-                errors={productErrors}
-                title={data.seoTitle}
-                titlePlaceholder={data.name}
-                description={data.seoDescription}
-                descriptionPlaceholder={""} // TODO: cast description to string
-                slug={data.slug}
-                slugPlaceholder={data.name}
-                loading={disabled}
-                onClick={onSeoClick}
-                onChange={change}
-                helperText={intl.formatMessage({
-                  id: "LKoIB1",
-                  defaultMessage:
-                    "Add search engine title and description to make this product easier to find",
-                })}
-              />
-              <Metadata data={data} onChange={handlers.changeMetadata} />
-            </DetailPageLayout.Content>
-            <DetailPageLayout.RightSidebar>
-              <ProductOrganization
-                canChangeType={false}
-                categories={categories}
-                categoryInputDisplayValue={selectedCategory}
-                collections={collections}
-                collectionsInputDisplayValue={selectedCollections}
-                data={data}
-                disabled={disabled}
-                errors={productOrganizationErrors}
-                fetchCategories={fetchCategories}
-                fetchCollections={fetchCollections}
-                fetchMoreCategories={fetchMoreCategories}
-                fetchMoreCollections={fetchMoreCollections}
-                productType={product?.productType}
-                onCategoryChange={handlers.selectCategory}
-                onCollectionChange={handlers.selectCollection}
-                selectedProductCategory={selectedProductCategory}
-              />
-              <ChannelsAvailabilityCard {...availabilityCommonProps} channels={listings ?? []} />
-              <Box paddingBottom={52}>
-                <ProductTaxes
-                  value={data.taxClassId}
-                  disabled={disabled}
-                  onChange={handlers.selectTaxClass}
-                  taxClassDisplayName={selectedTaxClass}
-                  taxClasses={taxClasses}
-                  onFetchMore={fetchMoreTaxClasses}
-                />
-              </Box>
-              {PRODUCT_DETAILS_WIDGETS.length > 0 && productId && (
-                <>
-                  <Divider />
-                  <AppWidgets
-                    extensions={PRODUCT_DETAILS_WIDGETS}
-                    params={{
-                      productId: productId,
-                      productSlug: product?.slug,
-                    }}
-                  />
-                </>
-              )}
-            </DetailPageLayout.RightSidebar>
-
-            <Savebar>
-              <Savebar.DeleteButton onClick={onDelete} />
-              <Savebar.Spacer />
-              <Savebar.CancelButton onClick={() => navigate(productListUrl())} />
-              <Savebar.ConfirmButton
-                transitionState={saveButtonBarState}
-                onClick={submit}
-                disabled={isSaveDisabled}
-              />
-            </Savebar>
-
-            {canOpenAssignReferencesAttributeDialog && entityType && (
-              <AssignAttributeValueDialog
-                entityType={entityType}
-                confirmButtonState={"default"}
-                products={referenceProducts}
-                pages={referencePages}
-                collections={referenceCollections}
-                categories={referenceCategories}
-                attribute={data.attributes.find(({ id }) => id === assignReferencesAttributeId)}
-                hasMore={handlers.fetchMoreReferences?.hasMore}
-                open={canOpenAssignReferencesAttributeDialog}
-                onFetch={handlers.fetchReferences}
-                onFetchMore={handlers.fetchMoreReferences?.onFetchMore}
-                loading={handlers.fetchMoreReferences?.loading}
-                onClose={onCloseDialog}
-                onSubmit={attributeValues =>
-                  handleAssignReferenceAttribute(
-                    attributeValues.map(container => ({
-                      value: container.id,
-                      label: container.name,
-                    })),
-                    data,
-                    handlers,
-                  )
-                }
-              />
-            )}
-
-            <ProductExternalMediaDialog
-              product={product}
-              onClose={() => setMediaUrlModalStatus(false)}
-              open={mediaUrlModalStatus}
-              onSubmit={onMediaUrlUpload}
-            />
-            <ProductChannelsListingsDialog
-              channels={channels}
-              data={data}
-              onClose={() => setChannelPickerOpen(false)}
-              open={channelPickerOpen}
-              onConfirm={handlers.updateChannelList}
-            />
-          </DetailPageLayout>
+            </DetailPageLayout>
+          </>
         );
       }}
     </ProductUpdateForm>

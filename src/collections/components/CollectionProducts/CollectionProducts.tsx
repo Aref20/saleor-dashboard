@@ -1,11 +1,11 @@
-import { ChannelCollectionData } from "@dashboard/channels/utils";
+import { type ChannelCollectionData } from "@dashboard/channels/utils";
 import {
   collectionUrl,
-  CollectionUrlDialog,
-  CollectionUrlQueryParams,
+  type CollectionUrlDialog,
+  type CollectionUrlQueryParams,
 } from "@dashboard/collections/urls";
 import {
-  getAssignedProductIdsToCollection,
+  excludeProductsInCollection,
   getProductsFromSearchResults,
 } from "@dashboard/collections/utils";
 import ActionDialog from "@dashboard/components/ActionDialog/ActionDialog";
@@ -13,7 +13,8 @@ import AssignProductDialog from "@dashboard/components/AssignProductDialog/Assig
 import { DashboardCard } from "@dashboard/components/Card";
 import { DEFAULT_INITIAL_SEARCH_DATA, PAGINATE_BY } from "@dashboard/config";
 import {
-  CollectionDetailsQuery,
+  type CollectionDetailsQuery,
+  type ProductWhereInput,
   useCollectionAssignProductMutation,
   useCollectionProductsQuery,
   useUnassignCollectionProductMutation,
@@ -22,13 +23,14 @@ import useBulkActions from "@dashboard/hooks/useBulkActions";
 import useListSettings from "@dashboard/hooks/useListSettings";
 import useLocalPaginator, { useLocalPaginationState } from "@dashboard/hooks/useLocalPaginator";
 import useNavigator from "@dashboard/hooks/useNavigator";
-import useNotifier from "@dashboard/hooks/useNotifier";
+import { useNotifier } from "@dashboard/hooks/useNotifier";
 import { PaginatorContext } from "@dashboard/hooks/usePaginator";
 import useProductSearch from "@dashboard/searches/useProductSearch";
-import { Container } from "@dashboard/types";
+import { type Container } from "@dashboard/types";
 import createDialogActionHandlers from "@dashboard/utils/handlers/dialogActionHandlers";
 import { mapEdgesToItems } from "@dashboard/utils/maps";
 import { Button, Skeleton } from "@saleor/macaw-ui-next";
+import { useCallback, useMemo } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 
 import { ListViews } from "../../../types";
@@ -93,7 +95,7 @@ const CollectionProducts = ({
     },
   });
 
-  const { data } = useCollectionProductsQuery({
+  const { data, refetch: refetchCollectionProducts } = useCollectionProductsQuery({
     displayLoader: true,
     variables: { id, ...paginationState },
   });
@@ -107,11 +109,42 @@ const CollectionProducts = ({
     paginationState,
   );
 
-  const { search, loadMore, result } = useProductSearch({
+  const { loadMore, result } = useProductSearch({
     variables: DEFAULT_INITIAL_SEARCH_DATA,
   });
 
-  const assignedProductDict = getAssignedProductIdsToCollection(collection, result.data?.search);
+  const handleFilterChange = useCallback(
+    (filterVariables: ProductWhereInput, channel: string | undefined, query: string) => {
+      result.refetch({
+        ...DEFAULT_INITIAL_SEARCH_DATA,
+        where: filterVariables,
+        channel,
+        query,
+      });
+    },
+    [result.refetch],
+  );
+
+  const handleAssignDialogClose = useCallback(() => {
+    void result.refetch(DEFAULT_INITIAL_SEARCH_DATA);
+    closeModal();
+  }, [closeModal, result]);
+
+  const assignableProducts = useMemo(
+    () =>
+      excludeProductsInCollection(getProductsFromSearchResults(result?.data) ?? [], collection?.id),
+    [collection?.id, result?.data],
+  );
+
+  const assignProductInitialConstraints = useMemo(
+    () =>
+      collection
+        ? {
+            excludeCollections: [{ id: collection.id, name: collection.name }],
+          }
+        : undefined,
+    [collection],
+  );
 
   const handleProductUnassign = async (productId: string) => {
     await unassignProduct({
@@ -126,30 +159,29 @@ const CollectionProducts = ({
 
   const handleAssignationChange = async (products: Container[]) => {
     const productIds = products.map(product => product.id);
-    const toUnassignIds = Object.keys(assignedProductDict).filter(
-      s => assignedProductDict[s] && !productIds.includes(s),
-    );
-    const baseVariables = { ...paginationState, collectionId: id };
 
-    if (productIds.length > 0) {
-      await assignProduct({
-        variables: {
-          ...baseVariables,
-          productIds,
-          moves: productIds.map(id => ({ productId: id, sortOrder: 0 })),
-        },
-      });
+    if (productIds.length === 0) {
+      closeModal();
+
+      return;
     }
 
-    if (toUnassignIds.length > 0) {
-      await unassignProduct({
-        variables: { ...baseVariables, productIds: toUnassignIds },
-      });
+    const response = await assignProduct({
+      variables: {
+        ...paginationState,
+        collectionId: id,
+        productIds,
+        moves: productIds.map(productId => ({ productId, sortOrder: 0 })),
+      },
+    });
+
+    if ((response.data?.collectionAddProducts?.errors.length ?? 0) > 0) {
+      return;
     }
 
     closeModal();
 
-    await result.refetch(DEFAULT_INITIAL_SEARCH_DATA);
+    await Promise.all([result.refetch(DEFAULT_INITIAL_SEARCH_DATA), refetchCollectionProducts()]);
   };
 
   return (
@@ -214,16 +246,17 @@ const CollectionProducts = ({
           id: "OtMtzH",
           defaultMessage: "Product unavailable in collection channels",
         })}
-        selectedIds={assignedProductDict}
         confirmButtonState={assignProductOpts.status}
         hasMore={result.data?.search?.pageInfo?.hasNextPage ?? false}
         open={params.action === "assign"}
-        onFetch={search}
         onFetchMore={loadMore}
         loading={result.loading}
-        onClose={closeModal}
+        onClose={handleAssignDialogClose}
         onSubmit={handleAssignationChange}
-        products={getProductsFromSearchResults(result?.data) ?? []}
+        products={assignableProducts}
+        excludedFilters={["channel"]}
+        initialConstraints={assignProductInitialConstraints}
+        onFilterChange={handleFilterChange}
       />
       <ActionDialog
         confirmButtonState={unassignProductOpts.status}

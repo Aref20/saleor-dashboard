@@ -1,20 +1,21 @@
 // @ts-strict-ignore
-import ActionDialog from "@dashboard/components/ActionDialog";
 import useAppChannel from "@dashboard/components/AppLayout/AppChannelContext";
 import { useConditionalFilterContext } from "@dashboard/components/ConditionalFilter/context";
-import DeleteFilterTabDialog from "@dashboard/components/DeleteFilterTabDialog";
-import SaveFilterTabDialog from "@dashboard/components/SaveFilterTabDialog";
+import { hasActiveListFilters } from "@dashboard/components/ConditionalFilter/hasActiveListFilters";
+import { createProductExportQueryVariables } from "@dashboard/components/ConditionalFilter/queryVariables";
+import { DeleteFilterTabDialog } from "@dashboard/components/DeleteFilterTabDialog";
+import { SaveFilterTabDialog } from "@dashboard/components/SaveFilterTabDialog/SaveFilterTabDialog";
 import { useShopLimitsQuery } from "@dashboard/components/Shop/queries";
 import {
   DEFAULT_INITIAL_PAGINATION_DATA,
   DEFAULT_INITIAL_SEARCH_DATA,
   defaultListSettings,
-  ProductListColumns,
+  type ProductListColumns,
 } from "@dashboard/config";
 import { Task } from "@dashboard/containers/BackgroundTasks/types";
 import {
   AttributeTypeEnum,
-  ProductListQueryVariables,
+  type ProductListQueryVariables,
   useAvailableColumnAttributesLazyQuery,
   useGridAttributesLazyQuery,
   useProductBulkDeleteMutation,
@@ -28,7 +29,7 @@ import { useFilterHandlers } from "@dashboard/hooks/useFilterHandlers";
 import { useFilterPresets } from "@dashboard/hooks/useFilterPresets";
 import useListSettings from "@dashboard/hooks/useListSettings";
 import useNavigator from "@dashboard/hooks/useNavigator";
-import useNotifier from "@dashboard/hooks/useNotifier";
+import { useNotifier } from "@dashboard/hooks/useNotifier";
 import { usePaginationReset } from "@dashboard/hooks/usePaginationReset";
 import usePaginator, {
   createPaginationState,
@@ -36,18 +37,19 @@ import usePaginator, {
 } from "@dashboard/hooks/usePaginator";
 import { useRowSelection } from "@dashboard/hooks/useRowSelection";
 import { commonMessages } from "@dashboard/intl";
-import ProductExportDialog from "@dashboard/products/components/ProductExportDialog";
+import { ProductBulkDeleteDialog } from "@dashboard/products/components/ProductBulkDeleteDialog/ProductBulkDeleteDialog";
+import { ProductExportDialog } from "@dashboard/products/components/ProductExportDialog/ProductExportDialog";
 import {
   getAttributeIdFromColumnValue,
   isAttributeColumnValue,
 } from "@dashboard/products/components/ProductListPage/utils";
-import ProductTypePickerDialog from "@dashboard/products/components/ProductTypePickerDialog";
+import { ProductTypePickerDialog } from "@dashboard/products/components/ProductTypePickerDialog/ProductTypePickerDialog";
 import {
   productAddUrl,
   productListUrl,
-  ProductListUrlDialog,
-  ProductListUrlQueryParams,
-  ProductListUrlSortField,
+  type ProductListUrlDialog,
+  type ProductListUrlQueryParams,
+  type ProductListUrlSortField,
 } from "@dashboard/products/urls";
 import useAttributeSearch from "@dashboard/searches/useAttributeSearch";
 import useProductTypeSearch from "@dashboard/searches/useProductTypeSearch";
@@ -57,7 +59,7 @@ import { mapEdgesToItems, mapNodeToChoice } from "@dashboard/utils/maps";
 import { getSortUrlVariables } from "@dashboard/utils/sort";
 import isEqual from "lodash/isEqual";
 import { useCallback, useEffect, useMemo } from "react";
-import { FormattedMessage, useIntl } from "react-intl";
+import { useIntl } from "react-intl";
 
 import ProductListPage, { ProductFilterKeys } from "../../components/ProductListPage";
 import { ProductsExportParameters } from "./export";
@@ -75,6 +77,15 @@ const ProductList = ({ params }: ProductListProps) => {
   const { queue } = useBackgroundTask();
   const { valueProvider } = useConditionalFilterContext();
   const selectedChannelSlug = obtainChannelFromFilter(valueProvider);
+  const hasListFilters = useMemo(
+    () =>
+      hasActiveListFilters({
+        filterContainer: valueProvider.value,
+        searchQuery: params.query,
+        createFilterVariables: createProductExportQueryVariables,
+      }),
+    [params.query, valueProvider.value],
+  );
   const { updateListSettings, settings } = useListSettings<ProductListColumns>(
     ListViews.PRODUCT_LIST,
   );
@@ -169,7 +180,10 @@ const ProductList = ({ params }: ProductListProps) => {
         closeModal();
         notify({
           status: "success",
-          text: intl.formatMessage(commonMessages.savedChanges),
+          text: intl.formatMessage({
+            id: "wUWSv2",
+            defaultMessage: "Products deleted",
+          }),
         });
         refetch();
         limitOpts.refetch();
@@ -199,7 +213,6 @@ const ProductList = ({ params }: ProductListProps) => {
     productBulkDelete({
       variables: { ids: selectedRowIds },
     });
-    clearRowSelection();
   };
   const paginationState = createPaginationState(settings.rowNumber, params);
   const filterVariables = getFilterVariables({
@@ -326,28 +339,13 @@ const ProductList = ({ params }: ProductListProps) => {
         onSelectProductIds={handleSetSelectedProductIds}
         clearRowSelection={clearRowSelection}
       />
-      <ActionDialog
+      <ProductBulkDeleteDialog
         open={params.action === "delete"}
         confirmButtonState={productBulkDeleteOpts.status}
+        count={selectedRowIds.length}
         onClose={closeModal}
         onConfirm={handleSubmitBulkDelete}
-        title={intl.formatMessage({
-          id: "F4WdSO",
-          defaultMessage: "Delete Products",
-          description: "dialog header",
-        })}
-        variant="delete"
-      >
-        <FormattedMessage
-          id="yDkmX7"
-          defaultMessage="{counter,plural,one{Are you sure you want to delete this product?} other{Are you sure you want to delete {displayQuantity} products?}}"
-          description="dialog content"
-          values={{
-            counter: selectedRowIds.length,
-            displayQuantity: <strong>{selectedRowIds.length}</strong>,
-          }}
-        />
-      </ActionDialog>
+      />
       <ProductExportDialog
         attributes={mapEdgesToItems(searchAttributes?.result?.data?.search) || []}
         hasMore={searchAttributes.result.data?.search.pageInfo.hasNextPage}
@@ -362,14 +360,18 @@ const ProductList = ({ params }: ProductListProps) => {
           filter: data?.products?.totalCount,
         }}
         selectedProducts={selectedRowIds.length}
+        hasListFilters={hasListFilters}
         warehouses={mapEdgesToItems(warehouses?.data?.warehouses) || []}
         channels={availableChannels}
         onClose={closeModal}
         onSubmit={data => {
-          const productsExportParams = new ProductsExportParameters({
-            ...data,
-            ...filterVariables,
-            ids: selectedRowIds,
+          const productsExportParams = ProductsExportParameters.fromFilters({
+            exportData: {
+              ...data,
+              ids: selectedRowIds,
+            },
+            filterContainer: valueProvider.value,
+            searchQuery: params.query,
           });
 
           exportProducts({

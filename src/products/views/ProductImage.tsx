@@ -1,18 +1,26 @@
 // @ts-strict-ignore
-import ActionDialog from "@dashboard/components/ActionDialog";
 import NotFoundPage from "@dashboard/components/NotFoundPage";
 import {
+  ProductMediaType,
   useProductMediaByIdQuery,
   useProductMediaDeleteMutation,
   useProductMediaUpdateMutation,
 } from "@dashboard/graphql";
 import useNavigator from "@dashboard/hooks/useNavigator";
-import useNotifier from "@dashboard/hooks/useNotifier";
-import { commonMessages } from "@dashboard/intl";
-import { FormattedMessage, useIntl } from "react-intl";
+import { useNotifier } from "@dashboard/hooks/useNotifier";
+import createDialogActionHandlers from "@dashboard/utils/handlers/dialogActionHandlers";
+import { useIntl } from "react-intl";
 
+import { ProductMediaDeleteDialog } from "../components/ProductMediaDeleteDialog/ProductMediaDeleteDialog";
+import { ProductMediaMetadataDialog } from "../components/ProductMediaMetadataDialog/ProductMediaMetadataDialog";
 import ProductMediaPage from "../components/ProductMediaPage";
-import { productImageUrl, ProductImageUrlQueryParams, productListUrl, productUrl } from "../urls";
+import {
+  productImageUrl,
+  type ProductImageUrlDialog,
+  type ProductImageUrlQueryParams,
+  productListUrl,
+  productUrl,
+} from "../urls";
 
 interface ProductMediaProps {
   mediaId: string;
@@ -25,6 +33,10 @@ const ProductImage = ({ mediaId, productId, params }: ProductMediaProps) => {
   const notify = useNotifier();
   const intl = useIntl();
   const handleBack = () => navigate(productUrl(productId));
+  const [openModal, closeModal] = createDialogActionHandlers<
+    ProductImageUrlDialog,
+    ProductImageUrlQueryParams
+  >(navigate, params => productImageUrl(productId, mediaId, params), params);
   const { data, loading } = useProductMediaByIdQuery({
     displayLoader: true,
     variables: {
@@ -37,7 +49,10 @@ const ProductImage = ({ mediaId, productId, params }: ProductMediaProps) => {
       if (data.productMediaUpdate.errors.length === 0) {
         notify({
           status: "success",
-          text: intl.formatMessage(commonMessages.savedChanges),
+          text: intl.formatMessage({
+            id: "uOC/uQ",
+            defaultMessage: "Image updated",
+          }),
         });
       }
     },
@@ -53,15 +68,16 @@ const ProductImage = ({ mediaId, productId, params }: ProductMediaProps) => {
 
   const handleDelete = () => deleteImage({ variables: { id: mediaId } });
   const handleImageClick = (id: string) => () => navigate(productImageUrl(productId, id));
-  const handleUpdate = (formData: { description: string }) => {
+  const handleUpdate = (formData: { alt: string }) => {
     updateImage({
       variables: {
-        alt: formData.description,
+        alt: formData.alt,
         id: mediaId,
       },
     });
   };
   const mediaObj = data?.product?.mainImage;
+  const isVideo = mediaObj?.type === ProductMediaType.VIDEO;
 
   return (
     <>
@@ -79,26 +95,22 @@ const ProductImage = ({ mediaId, productId, params }: ProductMediaProps) => {
           )
         }
         onRowClick={handleImageClick}
+        onShowMetadata={() => openModal("view-metadata")}
         onSubmit={handleUpdate}
         saveButtonBarState={updateResult.status}
       />
-      <ActionDialog
+      <ProductMediaMetadataDialog
+        open={params.action === "view-metadata" && !!mediaObj}
+        onClose={closeModal}
+        media={mediaObj}
+      />
+      <ProductMediaDeleteDialog
         onClose={() => navigate(productImageUrl(productId, mediaId), { replace: true })}
         onConfirm={handleDelete}
         open={params.action === "remove"}
-        title={intl.formatMessage({
-          id: "uCn/rd",
-          defaultMessage: "Delete Image",
-          description: "dialog header",
-        })}
-        variant="delete"
+        isVideo={isVideo}
         confirmButtonState={deleteResult.status}
-      >
-        <FormattedMessage
-          id="VEext+"
-          defaultMessage="Are you sure you want to delete this image?"
-        />
-      </ActionDialog>
+      />
     </>
   );
 };

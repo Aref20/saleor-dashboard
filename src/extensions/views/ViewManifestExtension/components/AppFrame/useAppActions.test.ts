@@ -1,7 +1,7 @@
-import { Actions } from "@saleor/app-sdk/app-bridge";
+import { type Actions } from "@saleor/app-sdk/app-bridge";
 import { captureMessage } from "@sentry/react";
-import { renderHook } from "@testing-library/react-hooks";
-import { act } from "react-dom/test-utils";
+import { renderHook } from "@testing-library/react";
+import { act } from "react";
 
 import { AppActionsHandler } from "./appActionsHandler";
 import { useAppActions } from "./useAppActions";
@@ -14,7 +14,9 @@ jest.mock("@sentry/react", () => ({
 
 const mockNotifier = jest.fn();
 
-jest.mock("@dashboard/hooks/useNotifier", () => (): jest.Mock => mockNotifier);
+jest.mock("@dashboard/hooks/useNotifier", () => ({
+  useNotifier: (): jest.Mock => mockNotifier,
+}));
 
 jest.mock("./usePostToExtension");
 
@@ -26,6 +28,9 @@ jest.mock("./appActionsHandler", () => ({
     useNotifyReadyAction: jest.fn(),
     useHandlePermissionRequest: jest.fn(),
     useHandleAppFormUpdate: jest.fn(),
+    useHandlePopupCloseAction: jest.fn(),
+    useHandleWidgetResizeAction: jest.fn(),
+    useHandleRefreshEntityAction: jest.fn(),
   },
 }));
 
@@ -49,6 +54,9 @@ describe("useAppActions", () => {
   const mockHandleNotifyReady = jest.fn();
   const mockHandlePermissionRequest = jest.fn();
   const mockHandleAppFormUpdate = jest.fn();
+  const mockHandlePopupClose = jest.fn();
+  const mockHandleWidgetResize = jest.fn();
+  const mockHandleRefreshEntity = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -74,6 +82,15 @@ describe("useAppActions", () => {
     (AppActionsHandler.useHandleAppFormUpdate as jest.Mock).mockReturnValue({
       handle: mockHandleAppFormUpdate,
     });
+    (AppActionsHandler.useHandlePopupCloseAction as jest.Mock).mockReturnValue({
+      handle: mockHandlePopupClose,
+    });
+    (AppActionsHandler.useHandleWidgetResizeAction as jest.Mock).mockReturnValue({
+      handle: mockHandleWidgetResize,
+    });
+    (AppActionsHandler.useHandleRefreshEntityAction as jest.Mock).mockReturnValue({
+      handle: mockHandleRefreshEntity,
+    });
 
     // Reset capture message mock to return a proper scope
     mockCaptureMessage.mockImplementation((_message, callback) => {
@@ -90,12 +107,12 @@ describe("useAppActions", () => {
     });
   });
 
-  it("should capture unknown action type to Sentry and show notification", () => {
+  it("should capture unknown action type to Sentry", () => {
     // Arrange
     const unknownActionType = "unknownAction";
     const unknownAction = {
       type: unknownActionType,
-      payload: { some: "data" },
+      payload: { actionId: "action-1", some: "data" },
     } as unknown as Actions;
 
     renderHook(() =>
@@ -134,13 +151,58 @@ describe("useAppActions", () => {
         appId: mockAppId,
       });
     }
+  });
 
-    // Verify notification was shown to user
-    expect(mockNotifier).toHaveBeenCalledWith({
-      title: "Invalid app event",
-      status: "error",
-      text: `App has sent invalid event type "${unknownActionType}". Contact app developer.`,
+  it("should route refreshEntity action to the refresh entity handler", () => {
+    // Arrange
+    const refreshAction = {
+      type: "refreshEntity",
+      payload: { actionId: "refresh-1" },
+    } as unknown as Actions;
+
+    renderHook(() =>
+      useAppActions(mockFrameEl, mockAppOrigin, mockAppId, mockAppToken, mockVersions),
+    );
+
+    // Act
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: mockAppOrigin,
+          data: refreshAction,
+        }),
+      );
     });
+
+    // Assert
+    expect(mockHandleRefreshEntity).toHaveBeenCalledWith(refreshAction);
+    expect(mockCaptureMessage).not.toHaveBeenCalled();
+  });
+
+  it("should ignore messages without type and actionId (e.g., from browser extensions)", () => {
+    // Arrange
+    const extensionMessage = {
+      payload: { event: "operations", payload: [] },
+      source: "react-devtools-bridge",
+    };
+
+    renderHook(() =>
+      useAppActions(mockFrameEl, mockAppOrigin, mockAppId, mockAppToken, mockVersions),
+    );
+
+    // Act
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: mockAppOrigin,
+          data: extensionMessage,
+        }),
+      );
+    });
+
+    // Assert
+    expect(mockCaptureMessage).not.toHaveBeenCalled();
+    expect(mockPostToExtension).not.toHaveBeenCalled();
   });
 
   it("should ignore messages from different origins", () => {
@@ -208,6 +270,39 @@ describe("useAppActions", () => {
 
     // Assert
     expect(mockHandleNotification).toHaveBeenCalledWith(notificationAction);
+    expect(mockPostToExtension).toHaveBeenCalledWith(mockResponse);
+  });
+
+  it("should handle widgetResize action", () => {
+    const widgetResizeAction = {
+      type: "widgetResize",
+      payload: {
+        actionId: "resize-1",
+        height: 300,
+      },
+    } as Actions;
+
+    const mockResponse = {
+      type: "response",
+      payload: { actionId: "resize-1", ok: true },
+    };
+
+    mockHandleWidgetResize.mockReturnValue(mockResponse);
+
+    renderHook(() =>
+      useAppActions(mockFrameEl, mockAppOrigin, mockAppId, mockAppToken, mockVersions),
+    );
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: mockAppOrigin,
+          data: widgetResizeAction,
+        }),
+      );
+    });
+
+    expect(mockHandleWidgetResize).toHaveBeenCalledWith(widgetResizeAction);
     expect(mockPostToExtension).toHaveBeenCalledWith(mockResponse);
   });
 

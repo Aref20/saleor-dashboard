@@ -1,8 +1,8 @@
 import { FulfillmentStatus } from "@dashboard/graphql";
-import { MessageDescriptor } from "react-intl";
+import { type MessageDescriptor } from "react-intl";
 
 import { orderTitleMessages } from "./messages";
-import { CardTitleStatus } from "./OrderCardTitle";
+import { type CardTitleStatus } from "./OrderCardTitle";
 
 const STATUS_MESSAGE_MAP: Record<CardTitleStatus, MessageDescriptor> = {
   [FulfillmentStatus.CANCELED]: orderTitleMessages.canceled,
@@ -13,6 +13,7 @@ const STATUS_MESSAGE_MAP: Record<CardTitleStatus, MessageDescriptor> = {
   [FulfillmentStatus.RETURNED]: orderTitleMessages.returned,
   [FulfillmentStatus.WAITING_FOR_APPROVAL]: orderTitleMessages.waitingForApproval,
   unfulfilled: orderTitleMessages.unfulfilled,
+  draft: orderTitleMessages.draft,
 };
 
 export const getOrderTitleMessage = (status?: CardTitleStatus): MessageDescriptor =>

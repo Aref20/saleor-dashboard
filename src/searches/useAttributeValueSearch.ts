@@ -1,9 +1,10 @@
 // @ts-strict-ignore
 import { gql, useApolloClient } from "@apollo/client";
+import { getAttributeSwatchData } from "@dashboard/components/Attributes/getAttributeSwatchData";
 import {
   SearchAttributeValuesDocument,
-  SearchAttributeValuesQuery,
-  SearchAttributeValuesQueryVariables,
+  type SearchAttributeValuesQuery,
+  type SearchAttributeValuesQueryVariables,
 } from "@dashboard/graphql";
 import makeSearch from "@dashboard/hooks/makeSearch";
 import { mapEdgesToItems } from "@dashboard/utils/maps";
@@ -40,9 +41,10 @@ export function useSearchAttributeValuesSuggestions() {
         },
       })
       .then(({ data }) =>
-        mapEdgesToItems(data.attribute.choices).map(({ name, slug }) => ({
+        mapEdgesToItems(data.attribute.choices).map(({ name, slug, value, file }) => ({
           label: name,
           value: slug,
+          swatch: getAttributeSwatchData({ file, value }),
         })),
       );
 }

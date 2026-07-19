@@ -1,9 +1,10 @@
 import { DashboardCard } from "@dashboard/components/Card";
-import { ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
-import { Rule } from "@dashboard/discounts/models";
+import { type ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
+import { type Rule } from "@dashboard/discounts/models";
 import { useLabelMapsContext } from "@dashboard/discounts/views/DiscountDetails/context/context";
-import { ChannelFragment, PromotionTypeEnum } from "@dashboard/graphql";
-import { CommonError } from "@dashboard/utils/errors/common";
+import { type ChannelFragment, type PromotionTypeEnum } from "@dashboard/graphql";
+import { type CommonError } from "@dashboard/utils/errors/common";
+import { Box } from "@saleor/macaw-ui-next";
 import { useEffect, useMemo, useState } from "react";
 import { useIntl } from "react-intl";
 
@@ -28,7 +29,7 @@ interface DiscountRulesProps<ErrorCode> {
   deleteButtonState: ConfirmButtonTransitionState;
   getRuleConfirmButtonState: (ruleEditIndex: number | null) => ConfirmButtonTransitionState;
   onRuleSubmit: (data: Rule, ruleIndex: number | null) => void;
-  onRuleDelete: (ruleIndex: number) => void;
+  onRuleDelete: (ruleIndex: number) => void | Promise<boolean>;
 }
 
 export const DiscountRules = <ErrorCode,>({
@@ -76,7 +77,24 @@ export const DiscountRules = <ErrorCode,>({
     handleRuleModalClose();
   };
   const handleRuleDelete = async () => {
-    await onRuleDelete(ruleDeleteIndex!);
+    const index = ruleDeleteIndex;
+
+    if (index === null) {
+      return;
+    }
+
+    const result = onRuleDelete(index);
+
+    if (result instanceof Promise) {
+      const success = await result;
+
+      if (success !== false) {
+        setRuleDeleteIndex(null);
+      }
+
+      return;
+    }
+
     setRuleDeleteIndex(null);
   };
   const handleOpenPlayground = () => {
@@ -92,7 +110,12 @@ export const DiscountRules = <ErrorCode,>({
     >
       <DashboardCard marginBottom={20}>
         <DashboardCard.Header>
-          <DashboardCard.Title>{intl.formatMessage(messages.title)}</DashboardCard.Title>
+          <Box display="flex" flexDirection="column">
+            <DashboardCard.Title>{intl.formatMessage(messages.title)}</DashboardCard.Title>
+            <DashboardCard.Subtitle fontSize={3} color="default2">
+              {intl.formatMessage(messages.titleDescription)}
+            </DashboardCard.Subtitle>
+          </Box>
           <DashboardCard.Toolbar>
             <AddButton onClick={() => setIsModalOpen(true)} />
           </DashboardCard.Toolbar>
@@ -109,7 +132,7 @@ export const DiscountRules = <ErrorCode,>({
 
         {isModalOpen && (
           <RuleFormModal
-            confimButtonState={getRuleConfirmButtonState(ruleEditIndex)}
+            confirmButtonState={getRuleConfirmButtonState(ruleEditIndex)}
             onClose={handleRuleModalClose}
             initialFormValues={ruleInitialValues}
             onSubmit={handleRuleModalSubmit}
@@ -118,10 +141,10 @@ export const DiscountRules = <ErrorCode,>({
           </RuleFormModal>
         )}
         <RuleDeleteModal
+          confirmButtonState={deleteButtonState}
           open={ruleDeleteIndex !== null}
           onClose={() => setRuleDeleteIndex(null)}
-          onSubmit={handleRuleDelete}
-          confimButtonState={deleteButtonState}
+          onConfirm={handleRuleDelete}
         />
       </DashboardCard>
     </DiscountRulesContextProvider>

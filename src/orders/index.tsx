@@ -7,29 +7,32 @@ import { sectionNames } from "@dashboard/intl";
 import { parseQs } from "@dashboard/url-utils";
 import { asSortParams } from "@dashboard/utils/sort";
 import { useIntl } from "react-intl";
-import { RouteComponentProps, Switch } from "react-router-dom";
+import { type RouteComponentProps, Switch } from "react-router-dom";
 
 import { WindowTitle } from "../components/WindowTitle";
 import {
   orderDraftListPath,
-  OrderDraftListUrlQueryParams,
+  type OrderDraftListUrlQueryParams,
   OrderDraftListUrlSortField,
+  orderDraftPath,
   orderFulfillPath,
-  OrderFulfillUrlQueryParams,
+  type OrderFulfillUrlQueryParams,
   orderGrantRefundEditPath,
   orderGrantRefundPath,
   orderListPath,
-  OrderListUrlQueryParams,
+  type OrderListUrlQueryParams,
   OrderListUrlSortField,
   orderManualTransactionRefundPath,
   orderPath,
   orderPaymentRefundPath,
   orderReturnPath,
+  type OrderReturnUrlQueryParams,
   orderSendRefundPath,
   orderSettingsPath,
   orderTransactionRefundEditPath,
   orderTransactionRefundPath,
-  OrderUrlQueryParams,
+  type OrderTransactionRefundUrlQueryParams,
+  type OrderUrlQueryParams,
 } from "./urls";
 import OrderDetailsComponent from "./views/OrderDetails";
 import OrderDraftListComponent from "./views/OrderDraftList";
@@ -98,9 +101,11 @@ const OrderPaymentRefund = ({ match }: RouteComponentProps<MatchParams>) => (
 const OrderSendRefund = ({ match }: RouteComponentProps<MatchParams>) => (
   <OrderSendRefundComponent orderId={decodeURIComponent(match.params.id ?? "")} />
 );
-const OrderReturn = ({ match }: RouteComponentProps<MatchParams>) => (
-  <OrderReturnComponent orderId={decodeURIComponent(match.params.id ?? "")} />
-);
+const OrderReturn = ({ location, match }: RouteComponentProps<MatchParams>) => {
+  const qs = parseQs(location.search.substr(1)) as OrderReturnUrlQueryParams;
+
+  return <OrderReturnComponent orderId={decodeURIComponent(match.params.id ?? "")} params={qs} />;
+};
 const OrderGrantRefund = ({ match }: RouteComponentProps<MatchParams>) => (
   <OrderGrantRefundComponent orderId={decodeURIComponent(match.params.id ?? "")} />
 );
@@ -113,9 +118,16 @@ const OrderGrantRefundEdit = ({
   />
 );
 
-const OrderTransactionRefund = ({ match }: RouteComponentProps<MatchParams>) => (
-  <OrderTransactionRefundCreateComponent orderId={decodeURIComponent(match.params.id ?? "")} />
-);
+const OrderTransactionRefund = ({ location, match }: RouteComponentProps<MatchParams>) => {
+  const qs = parseQs(location.search.substr(1)) as OrderTransactionRefundUrlQueryParams;
+
+  return (
+    <OrderTransactionRefundCreateComponent
+      orderId={decodeURIComponent(match.params.id ?? "")}
+      params={qs}
+    />
+  );
+};
 
 const OrderTransactionRefundEdit = ({
   match,
@@ -158,6 +170,7 @@ const Component = () => {
           path={orderManualTransactionRefundPath(":id")}
           component={OrderManualTransactionRefund}
         />
+        <Route path={orderDraftPath(":id")} component={OrderDetails} />
         <Route path={orderPath(":id")} component={OrderDetails} />
       </Switch>
     </>

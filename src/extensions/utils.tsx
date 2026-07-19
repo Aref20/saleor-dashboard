@@ -1,12 +1,12 @@
 import { gql } from "@apollo/client";
 import {
   AppErrorCode,
-  AppErrorFragment,
+  type AppErrorFragment,
   WebhookEventTypeAsyncEnum,
-  WebhookFragment,
+  type WebhookFragment,
 } from "@dashboard/graphql";
 import { errorTracker } from "@dashboard/services/errorTracking";
-import { IntlShape } from "react-intl";
+import { type IntlShape } from "react-intl";
 
 import { appManifestErrorMessages, localAppErrorMessages } from "./messages";
 
@@ -42,6 +42,8 @@ export const getAppErrorMessageDescriptor = (code: AppErrorCode) => {
       return appManifestErrorMessages.forbidden;
     case AppErrorCode.NOT_FOUND:
       return appManifestErrorMessages.notFound;
+    case AppErrorCode.DUPLICATED_EXTENSION_IDENTIFIER:
+      return appManifestErrorMessages.genericError;
     default:
       const _exhaustiveCheck: never = code;
 

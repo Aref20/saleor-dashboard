@@ -15,22 +15,20 @@ import { shippingZoneAddUrl, shippingZonesListUrl } from "@dashboard/shipping/ur
 import { staffListUrl } from "@dashboard/staff/urls";
 import { warehouseAddUrl, warehouseListUrl } from "@dashboard/warehouses/urls";
 import { Box, Text } from "@saleor/macaw-ui-next";
-import * as React from "react";
-import { defineMessages, FormattedMessage, MessageDescriptor, useIntl } from "react-intl";
+import type * as React from "react";
+import { defineMessages, FormattedMessage, type MessageDescriptor, useIntl } from "react-intl";
 
 const ActionLinkItem = ({ href, children }: { href: string; children: React.ReactNode }) => {
   return (
-    <Link href={href} data-href={href} id={href} className="command-menu-item" data-focus={false}>
+    <Link href={href} data-href={href} id={href} className="command-menu-item">
       <Box
+        className="command-menu-item-content"
         display="flex"
         alignItems="center"
         color="default1"
         gap={2}
-        paddingY={1.5}
-        backgroundColor={{
-          hover: "default1Hovered",
-        }}
         paddingX={6}
+        paddingY={1.5}
         role="option"
         tabIndex={-1}
       >
@@ -600,7 +598,7 @@ const allActions: TriggerDescriptor[] = [
   {
     section: allMessages.extensionsSection,
     name: allMessages.gotoExploreExtensions,
-    Component: ({ onClick }) => (
+    Component: ({ onClick }: { onClick?: React.MouseEventHandler<HTMLAnchorElement> }) => (
       <Box onClick={onClick}>
         <ActionLinkItem href={ExtensionsUrls.resolveExploreExtensionsUrl()}>
           <FormattedMessage {...allMessages.gotoExploreExtensions} />

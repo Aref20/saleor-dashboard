@@ -1,4 +1,4 @@
-import { Theme } from "@glideapps/glide-data-grid";
+import { type Theme } from "@glideapps/glide-data-grid";
 
 export interface AvailableColumn {
   id: string;
@@ -11,4 +11,7 @@ export interface AvailableColumn {
   icon?: string;
   themeOverride?: Partial<Theme>;
   action?: (id: string) => boolean;
+  headerAlign?: "left" | "right";
+  /** When true, column header cannot be dragged to reorder. */
+  disableReorder?: boolean;
 }

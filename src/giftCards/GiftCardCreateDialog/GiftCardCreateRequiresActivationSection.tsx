@@ -1,5 +1,5 @@
-import { FormChange } from "@dashboard/hooks/useForm";
-import { Checkbox, CheckboxProps, Text } from "@saleor/macaw-ui-next";
+import { type FormChange } from "@dashboard/hooks/useForm";
+import { Checkbox, type CheckboxProps, Text } from "@saleor/macaw-ui-next";
 import { FormattedMessage } from "react-intl";
 
 import { giftCardCreateMessages as messages } from "./messages";
@@ -13,9 +13,10 @@ const GiftCardCreateRequiresActivationSection = ({
   onChange,
 }: GiftCardCreateRequiresActivationSectionProps) => (
   <Checkbox
-    data-test-id="requires-activation-section"
-    name="requiresActivation"
     checked={checked}
+    data-test-id="requires-activation-section"
+    gap={3}
+    name="requiresActivation"
     onCheckedChange={value => onChange({ target: { name: "requiresActivation", value } })}
   >
     <Text>

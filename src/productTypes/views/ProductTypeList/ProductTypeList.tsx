@@ -1,20 +1,19 @@
 import { useConditionalFilterContext } from "@dashboard/components/ConditionalFilter";
 import { createProductTypesQueryVariables } from "@dashboard/components/ConditionalFilter/queryVariables";
-import DeleteFilterTabDialog from "@dashboard/components/DeleteFilterTabDialog";
+import { DeleteFilterTabDialog } from "@dashboard/components/DeleteFilterTabDialog";
 import { iconSize, iconStrokeWidthBySize } from "@dashboard/components/icons";
-import SaveFilterTabDialog from "@dashboard/components/SaveFilterTabDialog";
+import { SaveFilterTabDialog } from "@dashboard/components/SaveFilterTabDialog/SaveFilterTabDialog";
 import { useProductTypeBulkDeleteMutation, useProductTypeListQuery } from "@dashboard/graphql";
 import useBulkActions from "@dashboard/hooks/useBulkActions";
 import { useFilterPresets } from "@dashboard/hooks/useFilterPresets";
 import useListSettings from "@dashboard/hooks/useListSettings";
 import useNavigator from "@dashboard/hooks/useNavigator";
-import useNotifier from "@dashboard/hooks/useNotifier";
+import { useNotifier } from "@dashboard/hooks/useNotifier";
 import { usePaginationReset } from "@dashboard/hooks/usePaginationReset";
 import usePaginator, {
   createPaginationState,
   PaginatorContext,
 } from "@dashboard/hooks/usePaginator";
-import { commonMessages } from "@dashboard/intl";
 import useProductTypeDelete from "@dashboard/productTypes/hooks/useProductTypeDelete";
 import { ListViews } from "@dashboard/types";
 import createDialogActionHandlers from "@dashboard/utils/handlers/dialogActionHandlers";
@@ -32,8 +31,8 @@ import { maybe } from "../../../misc";
 import ProductTypeListPage from "../../components/ProductTypeListPage";
 import {
   productTypeListUrl,
-  ProductTypeListUrlDialog,
-  ProductTypeListUrlQueryParams,
+  type ProductTypeListUrlDialog,
+  type ProductTypeListUrlQueryParams,
 } from "../../urls";
 import { getFilterOpts, getFilterQueryParam, storageUtils } from "./filters";
 import { getSortQueryVariables } from "./sort";
@@ -112,9 +111,10 @@ const ProductTypeList = ({ params }: ProductTypeListProps) => {
   });
   const handleSort = createSortHandler(navigate, productTypeListUrl, params);
   const productTypesData = mapEdgesToItems(data?.productTypes) ?? [];
+  const typesToDeleteForDialog = params.ids?.length ? params.ids : selectedProductTypes;
 
   const productTypeDeleteData = useProductTypeDelete({
-    selectedTypes: selectedProductTypes,
+    selectedTypes: typesToDeleteForDialog,
     params,
     typeBaseData: productTypesData,
   });
@@ -123,7 +123,7 @@ const ProductTypeList = ({ params }: ProductTypeListProps) => {
       if (data?.productTypeBulkDelete?.errors?.length === 0) {
         notify({
           status: "success",
-          text: intl.formatMessage(commonMessages.savedChanges),
+          text: intl.formatMessage({ id: "mkBgDe", defaultMessage: "Product types deleted" }),
         });
         reset();
         refetch();
@@ -187,7 +187,7 @@ const ProductTypeList = ({ params }: ProductTypeListProps) => {
         <TypeDeleteWarningDialog
           {...productTypeDeleteData}
           typesData={productTypesData}
-          typesToDelete={selectedProductTypes}
+          typesToDelete={typesToDeleteForDialog}
           onClose={closeModal}
           onDelete={onProductTypeBulkDelete}
           deleteButtonState={productTypeBulkDeleteOpts.status}

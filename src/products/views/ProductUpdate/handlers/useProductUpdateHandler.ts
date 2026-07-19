@@ -8,14 +8,13 @@ import {
   handleUploadMultipleFiles,
 } from "@dashboard/attributes/utils/handlers";
 import {
-  AttributeErrorFragment,
+  type AttributeErrorFragment,
   ErrorPolicyEnum,
-  MetadataErrorFragment,
-  ProductChannelListingErrorFragment,
-  ProductErrorFragment,
-  ProductErrorWithAttributesFragment,
-  ProductFragment,
-  UploadErrorFragment,
+  type ProductChannelListingErrorFragment,
+  type ProductErrorFragment,
+  type ProductErrorWithAttributesFragment,
+  type ProductFragment,
+  type UploadErrorFragment,
   useAttributeValueDeleteMutation,
   useFileUploadMutation,
   useProductChannelListingUpdateMutation,
@@ -23,22 +22,20 @@ import {
   useProductVariantBulkCreateMutation,
   useProductVariantBulkDeleteMutation,
   useProductVariantBulkUpdateMutation,
-  useUpdateMetadataMutation,
-  useUpdatePrivateMetadataMutation,
 } from "@dashboard/graphql";
-import useNotifier from "@dashboard/hooks/useNotifier";
-import { commonMessages } from "@dashboard/intl";
-import { getMutationErrors } from "@dashboard/misc";
-import { ProductUpdateSubmitData } from "@dashboard/products/components/ProductUpdatePage/types";
-import { getProductErrorMessage } from "@dashboard/utils/errors";
-import createMetadataUpdateHandler from "@dashboard/utils/handlers/metadataUpdateHandler";
+import { useNotifier } from "@dashboard/hooks/useNotifier";
+import { type ProductUpdateSubmitData } from "@dashboard/products/components/ProductUpdatePage/types";
+import {
+  getProductSubmitErrorNotificationMessages,
+  splitProductSubmitErrors,
+} from "@dashboard/products/utils/splitSubmitErrors";
 import { useState } from "react";
 import { useIntl } from "react-intl";
 
 import {
   getCreateVariantMutationError,
   getVariantUpdateMutationErrors,
-  ProductVariantListError,
+  type ProductVariantListError,
 } from "./errors";
 import {
   getBulkVariantUpdateInputs,
@@ -58,7 +55,7 @@ export type UseProductUpdateHandlerError =
 
 type UseProductUpdateHandler = (
   data: ProductUpdateSubmitData,
-) => Promise<Array<UseProductUpdateHandlerError | MetadataErrorFragment>>;
+) => Promise<Array<UseProductUpdateHandlerError>>;
 
 interface UseProductUpdateHandlerOpts {
   called: boolean;
@@ -69,36 +66,31 @@ interface UseProductUpdateHandlerOpts {
 }
 
 export function useProductUpdateHandler(
-  product: ProductFragment,
+  product: ProductFragment | undefined,
 ): [UseProductUpdateHandler, UseProductUpdateHandlerOpts] {
   const intl = useIntl();
   const notify = useNotifier();
   const [variantListErrors, setVariantListErrors] = useState<ProductVariantListError[]>([]);
+  const [submitErrors, setSubmitErrors] = useState<ProductErrorWithAttributesFragment[]>([]);
+  const [submitChannelsErrors, setSubmitChannelsErrors] = useState<
+    ProductChannelListingErrorFragment[]
+  >([]);
   const [called, setCalled] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [updateMetadata] = useUpdateMetadataMutation({});
-  const [updatePrivateMetadata] = useUpdatePrivateMetadataMutation({});
   const [updateVariants] = useProductVariantBulkUpdateMutation();
   const [createVariants] = useProductVariantBulkCreateMutation();
   const [deleteVariants] = useProductVariantBulkDeleteMutation();
   const [uploadFile] = useFileUploadMutation();
-  const [updateProduct, updateProductOpts] = useProductUpdateMutation();
-  const [updateChannels, updateChannelsOpts] = useProductChannelListingUpdateMutation({
-    onCompleted: data => {
-      if (data.productChannelListingUpdate.errors.length) {
-        data.productChannelListingUpdate.errors.forEach(error =>
-          notify({
-            status: "error",
-            text: getProductErrorMessage(error, intl),
-          }),
-        );
-      }
-    },
-  });
+  const [updateProduct] = useProductUpdateMutation();
+  const [updateChannels] = useProductChannelListingUpdateMutation();
   const [deleteAttributeValue] = useAttributeValueDeleteMutation();
   const sendMutations = async (
     data: ProductUpdateSubmitData,
   ): Promise<UseProductUpdateHandlerError[]> => {
+    if (!product) {
+      return [];
+    }
+
     let errors: UseProductUpdateHandlerError[] = [];
     const variantErrors: ProductVariantListError[] = [];
     const uploadFilesResult = await handleUploadMultipleFiles(
@@ -112,7 +104,19 @@ export function useProductUpdateHandler(
     );
     const updateProductChannelsData = getProductChannelsUpdateVariables(product, data);
 
-    if (hasProductChannelsUpdate(updateProductChannelsData.input)) {
+    // Persist product fields (including category) before channel listing updates so
+    // publish validation sees the latest saved product state in the same submit.
+    const updateProductResult = await updateProduct({
+      variables: getProductUpdateVariables(product, data, uploadFilesResult),
+    });
+    const productUpdateErrors = updateProductResult?.data?.productUpdate?.errors ?? [];
+
+    errors = [...errors, ...productUpdateErrors];
+
+    if (
+      productUpdateErrors.length === 0 &&
+      hasProductChannelsUpdate(updateProductChannelsData.input)
+    ) {
       const updateChannelsResult = await updateChannels({
         variables: updateProductChannelsData,
       });
@@ -131,10 +135,6 @@ export function useProductUpdateHandler(
 
       errors = [...errors, ...deleteVaraintsResult.data.productVariantBulkDelete.errors];
     }
-
-    const updateProductResult = await updateProduct({
-      variables: getProductUpdateVariables(product, data, uploadFilesResult),
-    });
 
     if (data.variants.added.length > 0) {
       const createVariantsResults = await createVariants({
@@ -184,44 +184,57 @@ export function useProductUpdateHandler(
       ...errors,
       ...mergeFileUploadErrors(uploadFilesResult),
       ...mergeAttributeValueDeleteErrors(deleteAttributeValuesResult),
-      ...(updateProductResult?.data?.productUpdate?.errors ?? []),
     ];
     setVariantListErrors(variantErrors);
 
     return errors;
   };
   const submit = async (data: ProductUpdateSubmitData) => {
+    if (!product) {
+      return [];
+    }
+
     setCalled(true);
     setLoading(true);
+    setSubmitErrors([]);
+    setSubmitChannelsErrors([]);
 
-    const errors = await createMetadataUpdateHandler(
-      product,
-      sendMutations,
-      variables => updateMetadata({ variables }),
-      variables => updatePrivateMetadata({ variables }),
-    )(data);
+    const errors = await sendMutations(data);
 
     setLoading(false);
 
     if (errors.length === 0) {
       notify({
         status: "success",
-        text: intl.formatMessage(commonMessages.savedChanges),
+        text: intl.formatMessage({
+          id: "Ad9EZ1",
+          defaultMessage: "Product updated",
+        }),
       });
+    } else {
+      getProductSubmitErrorNotificationMessages(errors, intl).forEach(text =>
+        notify({
+          status: "error",
+          text,
+        }),
+      );
+
+      const { productErrors, channelsErrors } = splitProductSubmitErrors(errors);
+
+      setSubmitErrors(productErrors);
+      setSubmitChannelsErrors(channelsErrors);
     }
 
     return errors;
   };
-  const errors = getMutationErrors(updateProductOpts) as ProductErrorWithAttributesFragment[];
-  const channelsErrors = updateChannelsOpts?.data?.productChannelListingUpdate?.errors ?? [];
 
   return [
     submit,
     {
       called,
       loading,
-      channelsErrors,
-      errors,
+      channelsErrors: submitChannelsErrors,
+      errors: submitErrors,
       variantListErrors,
     },
   ];

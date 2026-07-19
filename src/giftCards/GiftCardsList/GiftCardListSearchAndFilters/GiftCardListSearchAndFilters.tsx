@@ -1,8 +1,8 @@
 // @ts-strict-ignore
 import { ListFilters } from "@dashboard/components/AppLayout/ListFilters";
 import { BulkDeleteButton } from "@dashboard/components/BulkDeleteButton";
-import DeleteFilterTabDialog from "@dashboard/components/DeleteFilterTabDialog";
-import SaveFilterTabDialog from "@dashboard/components/SaveFilterTabDialog";
+import { DeleteFilterTabDialog } from "@dashboard/components/DeleteFilterTabDialog";
+import { SaveFilterTabDialog } from "@dashboard/components/SaveFilterTabDialog/SaveFilterTabDialog";
 import { Box } from "@saleor/macaw-ui-next";
 import { FormattedMessage, useIntl } from "react-intl";
 
@@ -31,9 +31,8 @@ const GiftCardListSearchAndFilters = () => {
         type="expression-filter"
         initialSearch={params?.query || ""}
         onSearchChange={handleSearchChange}
-        searchPlaceholder={intl.formatMessage(messages.searchPlaceholder, {
-          exampleGiftCardCode: "21F1-39DY-V4U2",
-        })}
+        showSearchTooltip
+        searchPlaceholder={intl.formatMessage(messages.searchPlaceholder)}
         actions={
           <Box display="flex" gap={4}>
             {selectedRowIds.length > 0 && (

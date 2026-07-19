@@ -1,44 +1,43 @@
 // @ts-strict-ignore
 import {
-  AppAvatarFragment,
-  ChannelUsabilityDataQuery,
-  CountryWithCodeFragment,
+  type AppAvatarFragment,
+  type ChannelUsabilityDataQuery,
+  type CountryWithCodeFragment,
   FulfillmentStatus,
-  InvoiceFragment,
+  type InvoiceFragment,
   JobStatusEnum,
   MarkAsPaidStrategyEnum,
   OrderAction,
   OrderAuthorizeStatusEnum,
   OrderChargeStatusEnum,
-  OrderDetailsFragment,
-  OrderDetailsQuery,
-  OrderDetailsWithMetadataFragment,
+  type OrderDetailsFragment,
+  type OrderDetailsQuery,
   OrderEventsEmailsEnum,
   OrderEventsEnum,
-  OrderFulfillLineFragment,
-  OrderGrantedRefundFragment,
+  type OrderFulfillLineFragment,
+  type OrderGrantedRefundFragment,
   OrderGrantedRefundStatusEnum,
-  OrderListQuery,
-  OrderPaymentFragment,
-  OrderSettingsFragment,
+  type OrderListQuery,
+  type OrderPaymentFragment,
+  type OrderSettingsFragment,
   OrderStatus,
   PaymentChargeStatusEnum,
-  PaymentGatewayFragment,
-  SearchCustomersQuery,
-  SearchOrderVariantQuery,
-  SearchWarehousesQuery,
-  ShopOrderSettingsFragment,
+  type PaymentGatewayFragment,
+  type SearchCustomersQuery,
+  type SearchOrderVariantQuery,
+  type SearchWarehousesQuery,
+  type ShopOrderSettingsFragment,
   TransactionActionEnum,
-  TransactionEventFragment,
+  type TransactionEventFragment,
   TransactionEventTypeEnum,
-  TransactionItemFragment,
+  type TransactionItemFragment,
   TransactionKind,
   WeightUnitsEnum,
 } from "@dashboard/graphql";
 import { staffMember } from "@dashboard/staff/fixtures";
-import { RelayToFlat } from "@dashboard/types";
+import { type RelayToFlat } from "@dashboard/types";
 import { warehouseForPickup, warehouseList } from "@dashboard/warehouses/fixtures";
-import { MessageDescriptor } from "react-intl";
+import { type MessageDescriptor } from "react-intl";
 
 import { transformOrderStatus, transformPaymentStatus } from "../misc";
 
@@ -115,6 +114,7 @@ export const orderTransactions: TransactionItemFragment[] = [
     actions: [],
     externalUrl: null,
     createdAt: "2022-08-12T14:10:22.226875+00:00",
+    createdBy: null,
     events: [
       {
         id: "VHJhbnNhY3Rpb25FdmVudDox",
@@ -141,6 +141,15 @@ export const orderTransactions: TransactionItemFragment[] = [
     refundPendingAmount: prepareMoney(0),
     canceledAmount: prepareMoney(0),
     cancelPendingAmount: prepareMoney(0),
+    paymentMethodDetails: {
+      __typename: "CardPaymentMethodDetails",
+      name: "Credit card",
+      brand: "visa",
+      expMonth: 12,
+      expYear: 2025,
+      firstDigits: "4242",
+      lastDigits: "4242",
+    },
     __typename: "TransactionItem",
   },
   {
@@ -149,6 +158,7 @@ export const orderTransactions: TransactionItemFragment[] = [
     pspReference: "123",
     externalUrl: null,
     createdAt: "2022-08-12T14:10:22.226875+00:00",
+    createdBy: null,
     actions: [],
     events: [
       {
@@ -208,6 +218,10 @@ export const orderTransactions: TransactionItemFragment[] = [
     refundPendingAmount: prepareMoney(0),
     canceledAmount: prepareMoney(0),
     cancelPendingAmount: prepareMoney(0),
+    paymentMethodDetails: {
+      __typename: "OtherPaymentMethodDetails",
+      name: "PayPal",
+    },
     __typename: "TransactionItem",
   },
 ];
@@ -240,6 +254,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.FULLY_CHARGED,
     chargeStatus: OrderChargeStatusEnum.FULL,
     status: OrderStatus.CANCELED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 305.17,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -282,6 +304,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.FULLY_CHARGED,
     chargeStatus: OrderChargeStatusEnum.FULL,
     status: OrderStatus.CANCELED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 1215.89,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -306,6 +336,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
     chargeStatus: OrderChargeStatusEnum.NONE,
     status: OrderStatus.DRAFT,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 321.71,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -348,6 +386,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
     chargeStatus: OrderChargeStatusEnum.NONE,
     status: OrderStatus.CANCELED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 271.95,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -390,6 +436,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
     chargeStatus: OrderChargeStatusEnum.NONE,
     status: OrderStatus.CANCELED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 335.84,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -432,6 +486,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
     chargeStatus: OrderChargeStatusEnum.NONE,
     status: OrderStatus.CANCELED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 1042.15,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -474,6 +536,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
     chargeStatus: OrderChargeStatusEnum.NONE,
     status: OrderStatus.CANCELED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 213.69,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -516,6 +586,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
     chargeStatus: OrderChargeStatusEnum.NONE,
     status: OrderStatus.CANCELED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 367.03,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -558,6 +636,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
     chargeStatus: OrderChargeStatusEnum.NONE,
     status: OrderStatus.CANCELED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 298.76,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -600,6 +686,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.FULLY_CHARGED,
     chargeStatus: OrderChargeStatusEnum.FULL,
     status: OrderStatus.UNFULFILLED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 663.69,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -642,6 +736,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
     chargeStatus: OrderChargeStatusEnum.NONE,
     status: OrderStatus.CANCELED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 280.41,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -684,6 +786,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
     chargeStatus: OrderChargeStatusEnum.NONE,
     status: OrderStatus.PARTIALLY_FULFILLED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 234.93,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -726,6 +836,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
     chargeStatus: OrderChargeStatusEnum.NONE,
     status: OrderStatus.PARTIALLY_FULFILLED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 485.19,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -768,6 +886,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.FULLY_CHARGED,
     chargeStatus: OrderChargeStatusEnum.FULL,
     status: OrderStatus.PARTIALLY_FULFILLED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 223.54,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -810,6 +936,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
     chargeStatus: OrderChargeStatusEnum.NONE,
     status: OrderStatus.FULFILLED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 237.55,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -852,6 +986,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
     chargeStatus: OrderChargeStatusEnum.NONE,
     status: OrderStatus.PARTIALLY_FULFILLED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 453.55,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -894,6 +1036,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
     chargeStatus: OrderChargeStatusEnum.NONE,
     status: OrderStatus.PARTIALLY_FULFILLED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 812.67,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -936,6 +1086,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
     chargeStatus: OrderChargeStatusEnum.NONE,
     status: OrderStatus.PARTIALLY_FULFILLED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 481.41,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -978,6 +1136,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.FULLY_CHARGED,
     chargeStatus: OrderChargeStatusEnum.FULL,
     status: OrderStatus.PARTIALLY_FULFILLED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 569.19,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -1020,6 +1186,14 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
     paymentStatus: PaymentChargeStatusEnum.FULLY_CHARGED,
     chargeStatus: OrderChargeStatusEnum.FULL,
     status: OrderStatus.PARTIALLY_FULFILLED,
+    subtotal: {
+      __typename: "TaxedMoney",
+      net: {
+        __typename: "Money",
+        amount: 557,
+        currency: "USD",
+      },
+    },
     total: {
       __typename: "TaxedMoney",
       gross: {
@@ -1039,8 +1213,9 @@ export const orders: RelayToFlat<OrderListQuery["orders"]> = [
 
 export const ORDER_AMOUNT = 234.93;
 
-export const order = (placeholder: string): OrderDetailsWithMetadataFragment => ({
+export const order = (placeholder: string): OrderDetailsFragment => ({
   __typename: "Order",
+  voucher: null,
   giftCards: [],
   displayGrossPrices: true,
   actions: [OrderAction.CAPTURE, OrderAction.MARK_AS_PAID, OrderAction.REFUND, OrderAction.VOID],
@@ -1101,7 +1276,6 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
     streetAddress1: "487 Roberto Shores",
     streetAddress2: "",
   },
-  canFinalize: true,
   channel: {
     __typename: "Channel",
     slug: "channel-default",
@@ -1124,6 +1298,8 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
   events: [
     {
       __typename: "OrderEvent",
+      composedId: null,
+      warehouse: null,
       related: null,
       amount: null,
       date: "2018-09-17T13:22:24.376193+00:00",
@@ -1157,6 +1333,8 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
     },
     {
       __typename: "OrderEvent",
+      composedId: null,
+      warehouse: null,
       related: null,
       amount: null,
       date: "2018-09-17T13:22:24.376193+00:00",
@@ -1175,6 +1353,7 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
             id: "h47gfncfgwegfehfhj",
             productName: "Milk",
             variantName: "Cow's milk",
+            thumbnail: { __typename: "Image", url: "https://placehold.co/64x64" },
           },
           quantity: 4,
         },
@@ -1187,6 +1366,7 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
             id: "7846f857t4t84y8fgh",
             productName: "Milk",
             variantName: "Goat's milk",
+            thumbnail: { __typename: "Image", url: "https://placehold.co/64x64" },
           },
           quantity: 4,
         },
@@ -1215,6 +1395,8 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
     },
     {
       __typename: "OrderEvent",
+      composedId: null,
+      warehouse: null,
       related: null,
       amount: null,
       date: "2019-09-17T13:22:24.376193+00:00",
@@ -1235,6 +1417,8 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
     },
     {
       __typename: "OrderEvent",
+      composedId: null,
+      warehouse: null,
       related: null,
       amount: null,
       date: "2019-09-17T13:22:24.376193+00:00",
@@ -1255,6 +1439,8 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
     },
     {
       __typename: "OrderEvent",
+      composedId: null,
+      warehouse: null,
       related: null,
       amount: null,
       date: "2019-09-17T13:22:24.376193+00:00",
@@ -1275,6 +1461,8 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
     },
     {
       __typename: "OrderEvent",
+      composedId: null,
+      warehouse: null,
       related: null,
       amount: null,
       date: "2019-09-17T13:22:24.376193+00:00",
@@ -1295,6 +1483,8 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
     },
     {
       __typename: "OrderEvent",
+      composedId: null,
+      warehouse: null,
       related: null,
       amount: null,
       date: "2019-09-17T13:22:24.376193+00:00",
@@ -1315,6 +1505,8 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
     },
     {
       __typename: "OrderEvent",
+      composedId: null,
+      warehouse: null,
       related: null,
       amount: null,
       date: "2019-09-17T13:22:24.376193+00:00",
@@ -1339,13 +1531,15 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
       __typename: "Fulfillment",
       fulfillmentOrder: 2,
       id: "RnVsZmlsbG1lbnQ6MjQ=",
-      metadata: [],
+      reason: null,
+      reasonReference: null,
       created: "2019-09-17T13:22:24.376193+00:00",
-      privateMetadata: [],
       lines: [
         {
           __typename: "FulfillmentLine",
           id: "RnVsZmlsbG1lbnRMaW5lOjM5",
+          reason: null,
+          reasonReference: null,
           orderLine: {
             __typename: "OrderLine",
             id: "T3JkZXJMaW5lOjIz",
@@ -1356,8 +1550,6 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
             quantityFulfilled: 2,
             quantityToFulfill: 0,
             isGift: false,
-            metadata: [],
-            privateMetadata: [],
             allocations: [
               {
                 id: "allocation_test_id",
@@ -1374,16 +1566,23 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
               __typename: "Image" as const,
               url: placeholder,
             },
+            discounts: [],
             totalPrice: {
               __typename: "TaxedMoney",
               gross: {
                 __typename: "Money",
                 amount: 159.42,
                 currency: "USD",
+                fractionDigits: 2,
               },
               net: {
                 __typename: "Money",
                 amount: 159.42,
+                currency: "USD",
+              },
+              tax: {
+                __typename: "Money",
+                amount: 0,
                 currency: "USD",
               },
             },
@@ -1398,6 +1597,29 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
               net: {
                 __typename: "Money",
                 amount: 79.71,
+                currency: "USD",
+              },
+              tax: {
+                __typename: "Money",
+                amount: 0,
+                currency: "USD",
+              },
+            },
+            undiscountedTotalPrice: {
+              __typename: "TaxedMoney",
+              gross: {
+                __typename: "Money",
+                amount: 159.42,
+                currency: "USD",
+              },
+              net: {
+                __typename: "Money",
+                amount: 159.42,
+                currency: "USD",
+              },
+              tax: {
+                __typename: "Money",
+                amount: 0,
                 currency: "USD",
               },
             },
@@ -1421,6 +1643,11 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
                 amount: 79.71,
                 currency: "USD",
               },
+              tax: {
+                __typename: "Money",
+                amount: 0,
+                currency: "USD",
+              },
             },
             variant: {
               __typename: "ProductVariant",
@@ -1428,8 +1655,6 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
               name: "XS",
               quantityAvailable: 10,
               preorder: null,
-              metadata: [],
-              privateMetadata: [],
               product: {
                 __typename: "Product",
                 id: "UHJvZHVjdDo1",
@@ -1460,6 +1685,9 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
                 },
               ],
             },
+            taxRate: 0,
+            voucherCode: null,
+            taxClass: null,
           },
           quantity: 1,
         },
@@ -1467,18 +1695,30 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
       status: FulfillmentStatus.FULFILLED,
       trackingNumber: "",
       warehouse: warehouseList[1],
+      totalRefundedAmount: {
+        __typename: "Money",
+        amount: 0,
+        currency: "USD",
+      },
+      shippingRefundedAmount: {
+        __typename: "Money",
+        amount: 0,
+        currency: "USD",
+      },
     },
     {
       __typename: "Fulfillment",
       fulfillmentOrder: 1,
       id: "RnVsZmlsbG1lbnQ6OQ==",
-      metadata: [],
-      privateMetadata: [],
+      reason: null,
+      reasonReference: null,
       created: "2019-09-17T13:22:24.376193+00:00",
       lines: [
         {
           __typename: "FulfillmentLine",
           id: "RnVsZmlsbG1lbnRMaW5lOjE1",
+          reason: null,
+          reasonReference: null,
           orderLine: {
             __typename: "OrderLine",
             id: "T3JkZXJMaW5lOjIz",
@@ -1489,8 +1729,6 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
             quantityFulfilled: 2,
             quantityToFulfill: 0,
             isGift: false,
-            metadata: [],
-            privateMetadata: [],
             allocations: [
               {
                 id: "allocation_test_id",
@@ -1507,16 +1745,23 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
               __typename: "Image" as const,
               url: placeholder,
             },
+            discounts: [],
             totalPrice: {
               __typename: "TaxedMoney",
               gross: {
                 __typename: "Money",
                 amount: 159.42,
                 currency: "USD",
+                fractionDigits: 2,
               },
               net: {
                 __typename: "Money",
                 amount: 159.42,
+                currency: "USD",
+              },
+              tax: {
+                __typename: "Money",
+                amount: 0,
                 currency: "USD",
               },
             },
@@ -1531,6 +1776,29 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
               net: {
                 __typename: "Money",
                 amount: 79.71,
+                currency: "USD",
+              },
+              tax: {
+                __typename: "Money",
+                amount: 0,
+                currency: "USD",
+              },
+            },
+            undiscountedTotalPrice: {
+              __typename: "TaxedMoney",
+              gross: {
+                __typename: "Money",
+                amount: 159.42,
+                currency: "USD",
+              },
+              net: {
+                __typename: "Money",
+                amount: 159.42,
+                currency: "USD",
+              },
+              tax: {
+                __typename: "Money",
+                amount: 0,
                 currency: "USD",
               },
             },
@@ -1554,6 +1822,11 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
                 amount: 79.71,
                 currency: "USD",
               },
+              tax: {
+                __typename: "Money",
+                amount: 0,
+                currency: "USD",
+              },
             },
             variant: {
               __typename: "ProductVariant",
@@ -1561,8 +1834,6 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
               name: "XS",
               quantityAvailable: 10,
               preorder: null,
-              metadata: [],
-              privateMetadata: [],
               product: {
                 __typename: "Product",
                 id: "UHJvZHVjdDo1",
@@ -1593,6 +1864,9 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
                 },
               ],
             },
+            taxRate: 0,
+            voucherCode: null,
+            taxClass: null,
           },
           quantity: 1,
         },
@@ -1600,6 +1874,16 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
       status: FulfillmentStatus.FULFILLED,
       trackingNumber: "01nn12399su12nndfsy",
       warehouse: warehouseList[0],
+      totalRefundedAmount: {
+        __typename: "Money",
+        amount: 0,
+        currency: "USD",
+      },
+      shippingRefundedAmount: {
+        __typename: "Money",
+        amount: 0,
+        currency: "USD",
+      },
     },
   ],
   id: "T3JkZXI6OQ==",
@@ -1642,16 +1926,23 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
         __typename: "Image" as const,
         url: placeholder,
       },
+      discounts: [],
       totalPrice: {
         __typename: "TaxedMoney",
         gross: {
           __typename: "Money",
           amount: 55.53,
           currency: "USD",
+          fractionDigits: 2,
         },
         net: {
           __typename: "Money",
           amount: 55.53,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money",
+          amount: 0,
           currency: "USD",
         },
       },
@@ -1666,6 +1957,29 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
         net: {
           __typename: "Money",
           amount: 18.51,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money",
+          amount: 0,
+          currency: "USD",
+        },
+      },
+      undiscountedTotalPrice: {
+        __typename: "TaxedMoney",
+        gross: {
+          __typename: "Money",
+          amount: 55.53,
+          currency: "USD",
+        },
+        net: {
+          __typename: "Money",
+          amount: 55.53,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money",
+          amount: 0,
           currency: "USD",
         },
       },
@@ -1687,6 +2001,11 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
         net: {
           __typename: "Money",
           amount: 18.51,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money",
+          amount: 0,
           currency: "USD",
         },
       },
@@ -1726,6 +2045,9 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
           },
         ],
       },
+      taxRate: 0,
+      voucherCode: null,
+      taxClass: null,
     },
     {
       __typename: "OrderLine",
@@ -1753,16 +2075,23 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
         __typename: "Image" as const,
         url: placeholder,
       },
+      discounts: [],
       totalPrice: {
         __typename: "TaxedMoney",
         gross: {
           __typename: "Money",
           amount: 159.42,
           currency: "USD",
+          fractionDigits: 2,
         },
         net: {
           __typename: "Money",
           amount: 159.42,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money",
+          amount: 0,
           currency: "USD",
         },
       },
@@ -1777,6 +2106,29 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
         net: {
           __typename: "Money",
           amount: 79.71,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money",
+          amount: 0,
+          currency: "USD",
+        },
+      },
+      undiscountedTotalPrice: {
+        __typename: "TaxedMoney",
+        gross: {
+          __typename: "Money",
+          amount: 159.42,
+          currency: "USD",
+        },
+        net: {
+          __typename: "Money",
+          amount: 159.42,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money",
+          amount: 0,
           currency: "USD",
         },
       },
@@ -1798,6 +2150,11 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
         net: {
           __typename: "Money",
           amount: 79.71,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money",
+          amount: 0,
           currency: "USD",
         },
       },
@@ -1837,20 +2194,15 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
           },
         ],
       },
-    },
-  ],
-  metadata: [
-    {
-      __typename: "MetadataItem",
-      key: "integration.key",
-      value: "some-value",
+      taxRate: 0,
+      voucherCode: null,
+      taxClass: null,
     },
   ],
   number: "9",
   paymentStatus: PaymentChargeStatusEnum.NOT_CHARGED,
   chargeStatus: OrderChargeStatusEnum.NONE,
   authorizeStatus: OrderAuthorizeStatusEnum.NONE,
-  privateMetadata: [],
   shippingAddress: {
     __typename: "Address",
     city: "West Patriciastad",
@@ -1948,10 +2300,12 @@ export const order = (placeholder: string): OrderDetailsWithMetadataFragment => 
   totalCancelPending: prepareMoney(0),
   totalRemainingGrant: prepareMoney(0),
   transactions: orderTransactions,
+  voucherCode: null,
 });
 
-export const draftOrder = (placeholder: string): OrderDetailsWithMetadataFragment => ({
+export const draftOrder = (placeholder: string): OrderDetailsFragment => ({
   __typename: "Order" as const,
+  voucher: null,
   chargeStatus: OrderChargeStatusEnum.NONE,
   displayGrossPrices: true,
   authorizeStatus: OrderAuthorizeStatusEnum.NONE,
@@ -1959,7 +2313,6 @@ export const draftOrder = (placeholder: string): OrderDetailsWithMetadataFragmen
   actions: [OrderAction.CAPTURE],
   shippingMethods: [],
   billingAddress: null,
-  canFinalize: true,
   grantedRefunds: [],
   totalGrantedRefund: prepareMoney(0),
   totalAuthorizePending: prepareMoney(0),
@@ -2033,16 +2386,23 @@ export const draftOrder = (placeholder: string): OrderDetailsWithMetadataFragmen
         __typename: "Image" as const,
         url: placeholder,
       },
+      discounts: [],
       totalPrice: {
         __typename: "TaxedMoney",
         gross: {
           __typename: "Money",
           amount: 159.42,
           currency: "USD",
+          fractionDigits: 2,
         },
         net: {
           __typename: "Money",
           amount: 159.42,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money",
+          amount: 0,
           currency: "USD",
         },
       },
@@ -2057,6 +2417,29 @@ export const draftOrder = (placeholder: string): OrderDetailsWithMetadataFragmen
         net: {
           __typename: "Money",
           amount: 79.71,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money",
+          amount: 0,
+          currency: "USD",
+        },
+      },
+      undiscountedTotalPrice: {
+        __typename: "TaxedMoney",
+        gross: {
+          __typename: "Money",
+          amount: 159.42,
+          currency: "USD",
+        },
+        net: {
+          __typename: "Money",
+          amount: 159.42,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money",
+          amount: 0,
           currency: "USD",
         },
       },
@@ -2078,6 +2461,11 @@ export const draftOrder = (placeholder: string): OrderDetailsWithMetadataFragmen
         net: {
           __typename: "Money" as const,
           amount: 65.95,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money" as const,
+          amount: 0,
           currency: "USD",
         },
       },
@@ -2117,6 +2505,9 @@ export const draftOrder = (placeholder: string): OrderDetailsWithMetadataFragmen
           },
         ],
       },
+      taxRate: 0,
+      voucherCode: null,
+      taxClass: null,
     },
     {
       __typename: "OrderLine" as const,
@@ -2144,16 +2535,23 @@ export const draftOrder = (placeholder: string): OrderDetailsWithMetadataFragmen
         __typename: "Image" as const,
         url: placeholder,
       },
+      discounts: [],
       totalPrice: {
         __typename: "TaxedMoney",
         gross: {
           __typename: "Money",
           amount: 159.42,
           currency: "USD",
+          fractionDigits: 2,
         },
         net: {
           __typename: "Money",
           amount: 159.42,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money",
+          amount: 0,
           currency: "USD",
         },
       },
@@ -2168,6 +2566,29 @@ export const draftOrder = (placeholder: string): OrderDetailsWithMetadataFragmen
         net: {
           __typename: "Money",
           amount: 79.71,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money",
+          amount: 0,
+          currency: "USD",
+        },
+      },
+      undiscountedTotalPrice: {
+        __typename: "TaxedMoney",
+        gross: {
+          __typename: "Money",
+          amount: 159.42,
+          currency: "USD",
+        },
+        net: {
+          __typename: "Money",
+          amount: 159.42,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money",
+          amount: 0,
           currency: "USD",
         },
       },
@@ -2189,6 +2610,11 @@ export const draftOrder = (placeholder: string): OrderDetailsWithMetadataFragmen
         net: {
           __typename: "Money" as const,
           amount: 68.2,
+          currency: "USD",
+        },
+        tax: {
+          __typename: "Money" as const,
+          amount: 0,
           currency: "USD",
         },
       },
@@ -2228,12 +2654,13 @@ export const draftOrder = (placeholder: string): OrderDetailsWithMetadataFragmen
           },
         ],
       },
+      taxRate: 0,
+      voucherCode: null,
+      taxClass: null,
     },
   ],
-  metadata: [],
   number: "24",
   paymentStatus: null,
-  privateMetadata: [],
   shippingAddress: null,
   shippingMethod: null,
   shippingMethodName: null,
@@ -2301,6 +2728,7 @@ export const draftOrder = (placeholder: string): OrderDetailsWithMetadataFragmen
   },
   user: null,
   userEmail: null,
+  voucherCode: null,
 });
 
 export const draftOrderWithTransactions: OrderDetailsFragment = {
@@ -2788,6 +3216,7 @@ export const transactions: Record<
       actions: [TransactionActionEnum.CANCEL, TransactionActionEnum.CHARGE],
       externalUrl: null,
       createdAt: "2022-08-12T14:10:22.226875+00:00",
+      createdBy: transactionApp,
       events: [
         {
           id: "VHJhbnNhY3Rpb25FdmVudDox",
@@ -2814,6 +3243,15 @@ export const transactions: Record<
       refundPendingAmount: prepareMoney(0),
       canceledAmount: prepareMoney(0),
       cancelPendingAmount: prepareMoney(0),
+      paymentMethodDetails: {
+        __typename: "CardPaymentMethodDetails",
+        name: "Credit card",
+        brand: "visa",
+        expMonth: 12,
+        expYear: 2025,
+        firstDigits: "4242",
+        lastDigits: "4242",
+      },
       __typename: "TransactionItem",
     },
   ],
@@ -2825,6 +3263,7 @@ export const transactions: Record<
       externalUrl: null,
       actions: [],
       createdAt: "2022-08-12T14:10:22.226875+00:00",
+      createdBy: transactionApp,
       events: [
         {
           id: "VHJhbnNhY3Rpb25FdmVudDox",
@@ -2867,6 +3306,15 @@ export const transactions: Record<
       refundPendingAmount: prepareMoney(0),
       canceledAmount: prepareMoney(0),
       cancelPendingAmount: prepareMoney(0),
+      paymentMethodDetails: {
+        __typename: "CardPaymentMethodDetails",
+        name: "Credit card",
+        brand: "visa",
+        expMonth: 12,
+        expYear: 2025,
+        firstDigits: "4242",
+        lastDigits: "4242",
+      },
       __typename: "TransactionItem",
     },
   ],
@@ -2877,6 +3325,7 @@ export const transactions: Record<
       pspReference: "ord_3d41ih",
       actions: [TransactionActionEnum.REFUND],
       externalUrl: null,
+      createdBy: transactionApp,
       createdAt: "2022-08-12T14:10:22.226875+00:00",
       events: [
         {
@@ -2936,6 +3385,15 @@ export const transactions: Record<
       refundPendingAmount: prepareMoney(0),
       canceledAmount: prepareMoney(0),
       cancelPendingAmount: prepareMoney(0),
+      paymentMethodDetails: {
+        __typename: "CardPaymentMethodDetails",
+        name: "Credit card",
+        brand: "mastercard",
+        expMonth: 3,
+        expYear: 2026,
+        firstDigits: "5555",
+        lastDigits: "4444",
+      },
       __typename: "TransactionItem",
     },
   ],
@@ -2945,6 +3403,7 @@ export const transactions: Record<
       name: "Mollie",
       pspReference: "ord_3d41ih",
       actions: [TransactionActionEnum.REFUND],
+      createdBy: transactionApp,
       externalUrl: null,
       createdAt: "2022-08-12T14:10:22.226875+00:00",
       events: [
@@ -3005,6 +3464,10 @@ export const transactions: Record<
       refundPendingAmount: prepareMoney(0),
       canceledAmount: prepareMoney(0),
       cancelPendingAmount: prepareMoney(0),
+      paymentMethodDetails: {
+        __typename: "OtherPaymentMethodDetails",
+        name: "PayPal",
+      },
       __typename: "TransactionItem",
     },
   ],
@@ -3014,6 +3477,7 @@ export const transactions: Record<
       name: "Mollie",
       pspReference: "ord_3d41ih",
       actions: [TransactionActionEnum.CHARGE],
+      createdBy: transactionApp,
       externalUrl: null,
       createdAt: "2022-08-12T14:10:22.226875+00:00",
       events: [
@@ -3074,6 +3538,7 @@ export const transactions: Record<
       refundPendingAmount: prepareMoney(0),
       canceledAmount: prepareMoney(0),
       cancelPendingAmount: prepareMoney(0),
+      paymentMethodDetails: null,
       __typename: "TransactionItem",
     },
   ],
@@ -3083,6 +3548,7 @@ export const transactions: Record<
       name: "Mollie",
       pspReference: "ord_3d41ih",
       actions: [],
+      createdBy: transactionApp,
       externalUrl: null,
       createdAt: "2022-08-12T14:10:22.226875+00:00",
       events: [
@@ -3159,6 +3625,15 @@ export const transactions: Record<
       refundPendingAmount: prepareMoney(58.98),
       canceledAmount: prepareMoney(0),
       cancelPendingAmount: prepareMoney(0),
+      paymentMethodDetails: {
+        __typename: "CardPaymentMethodDetails",
+        name: "Credit card",
+        brand: "visa",
+        expMonth: 6,
+        expYear: 2027,
+        firstDigits: "4111",
+        lastDigits: "1111",
+      },
       __typename: "TransactionItem",
     },
   ],
@@ -3168,6 +3643,7 @@ export const transactions: Record<
       name: "Mollie",
       pspReference: "ord_3d41ih",
       actions: [],
+      createdBy: transactionApp,
       externalUrl: null,
       createdAt: "2022-08-12T14:10:22.226875+00:00",
       events: [
@@ -3260,6 +3736,10 @@ export const transactions: Record<
       refundPendingAmount: prepareMoney(0),
       canceledAmount: prepareMoney(0),
       cancelPendingAmount: prepareMoney(0),
+      paymentMethodDetails: {
+        __typename: "OtherPaymentMethodDetails",
+        name: "Bank Transfer",
+      },
       __typename: "TransactionItem",
     },
   ],
@@ -3269,6 +3749,7 @@ export const transactions: Record<
       name: "Mollie",
       pspReference: "ord_3d41ih",
       actions: [],
+      createdBy: transactionApp,
       externalUrl: null,
       createdAt: "2022-08-12T14:10:22.226875+00:00",
       events: [
@@ -3361,6 +3842,7 @@ export const transactions: Record<
       refundPendingAmount: prepareMoney(0),
       canceledAmount: prepareMoney(0),
       cancelPendingAmount: prepareMoney(0),
+      paymentMethodDetails: null,
       __typename: "TransactionItem",
     },
   ],
@@ -3524,9 +4006,17 @@ export const grantedRefunds: OrderGrantedRefundFragment[] = [
       {
         __typename: "OrderGrantedRefundLine" as const,
         id: "grantedRefund1",
+        reason: null,
+        reasonReference: null,
         orderLine: {
           __typename: "OrderLine" as const,
           id: "orderLine1",
+          productName: "Test product",
+          variantName: "Test variant",
+          thumbnail: {
+            __typename: "Image" as const,
+            url: "https://example.com/thumbnail.png",
+          },
         },
         quantity: 1,
       },
@@ -3555,9 +4045,17 @@ export const grantedRefunds: OrderGrantedRefundFragment[] = [
       {
         __typename: "OrderGrantedRefundLine" as const,
         id: "grantedRefund2",
+        reason: null,
+        reasonReference: null,
         orderLine: {
           __typename: "OrderLine" as const,
           id: "orderLine1",
+          productName: "Test product",
+          variantName: "Test variant",
+          thumbnail: {
+            __typename: "Image" as const,
+            url: "https://example.com/thumbnail.png",
+          },
         },
         quantity: 1,
       },

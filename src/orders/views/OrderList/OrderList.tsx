@@ -1,18 +1,18 @@
 // @ts-strict-ignore
-import { useUser } from "@dashboard/auth";
-import ChannelPickerDialog from "@dashboard/channels/components/ChannelPickerDialog";
+import { useUser } from "@dashboard/auth/useUser";
+import { ChannelPickerDialog } from "@dashboard/channels/components/ChannelPickerDialog";
 import useAppChannel from "@dashboard/components/AppLayout/AppChannelContext";
 import { useConditionalFilterContext } from "@dashboard/components/ConditionalFilter";
 import { createOrderQueryVariables } from "@dashboard/components/ConditionalFilter/queryVariables";
-import DeleteFilterTabDialog from "@dashboard/components/DeleteFilterTabDialog";
-import SaveFilterTabDialog from "@dashboard/components/SaveFilterTabDialog";
+import { DeleteFilterTabDialog } from "@dashboard/components/DeleteFilterTabDialog";
+import { SaveFilterTabDialog } from "@dashboard/components/SaveFilterTabDialog/SaveFilterTabDialog";
 import { useShopLimitsQuery } from "@dashboard/components/Shop/queries";
 import { useOrderDraftCreateMutation, useOrderListQuery } from "@dashboard/graphql";
 import { useFilterHandlers } from "@dashboard/hooks/useFilterHandlers";
 import { useFilterPresets } from "@dashboard/hooks/useFilterPresets";
 import useListSettings from "@dashboard/hooks/useListSettings";
 import useNavigator from "@dashboard/hooks/useNavigator";
-import useNotifier from "@dashboard/hooks/useNotifier";
+import { useNotifier } from "@dashboard/hooks/useNotifier";
 import { usePaginationReset } from "@dashboard/hooks/usePaginationReset";
 import usePaginator, {
   createPaginationState,
@@ -29,9 +29,10 @@ import { useIntl } from "react-intl";
 
 import OrderListPage from "../../components/OrderListPage/OrderListPage";
 import {
+  orderDraftUrl,
   orderListUrl,
-  OrderListUrlDialog,
-  OrderListUrlQueryParams,
+  type OrderListUrlDialog,
+  type OrderListUrlQueryParams,
   orderSettingsPath,
   orderUrl,
 } from "../../urls";
@@ -77,16 +78,16 @@ const OrderList = ({ params }: OrderListProps) => {
   const { channel, availableChannels } = useAppChannel(false);
   const user = useUser();
   const channels = user?.user?.accessibleChannels ?? [];
-  const [createOrder] = useOrderDraftCreateMutation({
+  const [createOrder, createOrderOpts] = useOrderDraftCreateMutation({
     onCompleted: data => {
       notify({
         status: "success",
         text: intl.formatMessage({
-          id: "6udlH+",
-          defaultMessage: "Order draft successfully created",
+          id: "AQDJ1d",
+          defaultMessage: "Draft order created",
         }),
       });
-      navigate(orderUrl(data.draftOrderCreate.order.id));
+      navigate(orderDraftUrl(data.draftOrderCreate.order.id));
     },
   });
   const limitOpts = useShopLimitsQuery({
@@ -182,7 +183,7 @@ const OrderList = ({ params }: OrderListProps) => {
       {!noChannel && (
         <ChannelPickerDialog
           channelsChoices={channelOpts}
-          confirmButtonState="success"
+          confirmButtonState={createOrderOpts.status}
           defaultChoice={channel.id}
           open={params.action === "create-order"}
           onClose={closeModal}

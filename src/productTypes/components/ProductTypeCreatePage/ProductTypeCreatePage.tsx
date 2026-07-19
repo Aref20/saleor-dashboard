@@ -1,13 +1,17 @@
 // @ts-strict-ignore
 import { TopNav } from "@dashboard/components/AppLayout/TopNav";
 import CardSpacer from "@dashboard/components/CardSpacer";
-import { ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
+import { type ConfirmButtonTransitionState } from "@dashboard/components/ConfirmButton";
 import Form from "@dashboard/components/Form";
 import { DetailPageLayout } from "@dashboard/components/Layouts";
-import { Metadata, MetadataFormData } from "@dashboard/components/Metadata";
+import { Metadata, type MetadataFormData } from "@dashboard/components/Metadata";
 import { Savebar } from "@dashboard/components/Savebar";
-import { ProductTypeKindEnum, TaxClassBaseFragment, WeightUnitsEnum } from "@dashboard/graphql";
-import { SubmitPromise } from "@dashboard/hooks/useForm";
+import {
+  ProductTypeKindEnum,
+  type TaxClassBaseFragment,
+  type WeightUnitsEnum,
+} from "@dashboard/graphql";
+import { type SubmitPromise } from "@dashboard/hooks/useForm";
 import useNavigator from "@dashboard/hooks/useNavigator";
 import useStateFromProps from "@dashboard/hooks/useStateFromProps";
 import {
@@ -15,12 +19,13 @@ import {
   makeProductTypeKindChangeHandler,
 } from "@dashboard/productTypes/handlers";
 import { productTypeListUrl } from "@dashboard/productTypes/urls";
-import { FetchMoreProps, UserError } from "@dashboard/types";
+import { type FetchMoreProps, type UserError } from "@dashboard/types";
 import useMetadataChangeTrigger from "@dashboard/utils/metadata/useMetadataChangeTrigger";
 
+import { ProductTypeConfiguration } from "../ProductTypeConfiguration/ProductTypeConfiguration";
 import ProductTypeDetails from "../ProductTypeDetails/ProductTypeDetails";
 import ProductTypeShipping from "../ProductTypeShipping/ProductTypeShipping";
-import ProductTypeTaxes from "../ProductTypeTaxes/ProductTypeTaxes";
+import { ProductTypeTaxes } from "../ProductTypeTaxes/ProductTypeTaxes";
 
 export interface ProductTypeForm extends MetadataFormData {
   name: string;
@@ -81,13 +86,25 @@ const ProductTypeCreatePage = ({
         return (
           <DetailPageLayout>
             <TopNav href={productTypeListUrl()} title={pageTitle} />
-            <DetailPageLayout.Content>
+            <DetailPageLayout.Content paddingBottom={10}>
+              <Metadata data={data} onChange={changeMetadata} />
+            </DetailPageLayout.Content>
+            <DetailPageLayout.RightSidebar>
               <ProductTypeDetails
+                autoFocus
                 data={data}
                 disabled={disabled}
                 errors={errors}
                 onChange={change}
-                onKindChange={changeKind}
+              />
+              <CardSpacer />
+              <ProductTypeConfiguration data={data} disabled={disabled} onKindChange={changeKind} />
+              <CardSpacer />
+              <ProductTypeShipping
+                disabled={disabled}
+                data={data}
+                weightUnit={defaultWeightUnit}
+                onChange={change}
               />
               <CardSpacer />
               <ProductTypeTaxes
@@ -99,16 +116,6 @@ const ProductTypeCreatePage = ({
                   handleTaxClassChange(event, taxClasses, change, setTaxClassDisplayName)
                 }
                 onFetchMore={onFetchMoreTaxClasses}
-              />
-              <CardSpacer />
-              <Metadata data={data} onChange={changeMetadata} />
-            </DetailPageLayout.Content>
-            <DetailPageLayout.RightSidebar>
-              <ProductTypeShipping
-                disabled={disabled}
-                data={data}
-                weightUnit={defaultWeightUnit}
-                onChange={change}
               />
             </DetailPageLayout.RightSidebar>
             <Savebar>

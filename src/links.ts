@@ -1,7 +1,6 @@
 import { AppErrorCode } from "./graphql";
 
-export const TECHNICAL_HELP_CTA_URL =
-  "https://www.getclockwise.com/c/rian-dillon-saleor-io/short-call-with-saleor";
+export const TECHNICAL_HELP_CTA_URL = "https://calendar.app.google/wLzdMT5qvHKdG2At6";
 
 export const DOCS_ULRS = {
   TRANSACTIONS_AUTOMATIC_CHECKOUT_COMPLETION:
@@ -74,6 +73,7 @@ export const getSpecificManifestErrorDocLink = (errorCode?: AppErrorCode): strin
     [AppErrorCode.NOT_FOUND]: `${EXTENSION_MANIFEST_DOCS}#apperrorcodenot_found`,
     [AppErrorCode.FORBIDDEN]: EXTENSION_MANIFEST_DOCS, // No docs section
     [AppErrorCode.OUT_OF_SCOPE_APP]: EXTENSION_MANIFEST_DOCS, // No docs sect
+    [AppErrorCode.DUPLICATED_EXTENSION_IDENTIFIER]: EXTENSION_MANIFEST_DOCS, // No docs section
   };
 
   return codeToLinkMap[errorCode] || "";

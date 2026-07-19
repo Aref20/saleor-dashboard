@@ -1,20 +1,19 @@
 // @ts-strict-ignore
-import DeleteFilterTabDialog from "@dashboard/components/DeleteFilterTabDialog";
+import { DeleteFilterTabDialog } from "@dashboard/components/DeleteFilterTabDialog";
 import { iconSize, iconStrokeWidthBySize } from "@dashboard/components/icons";
-import SaveFilterTabDialog from "@dashboard/components/SaveFilterTabDialog";
+import { SaveFilterTabDialog } from "@dashboard/components/SaveFilterTabDialog/SaveFilterTabDialog";
 import TypeDeleteWarningDialog from "@dashboard/components/TypeDeleteWarningDialog";
 import { usePageTypeBulkDeleteMutation, usePageTypeListQuery } from "@dashboard/graphql";
 import useBulkActions from "@dashboard/hooks/useBulkActions";
 import { useFilterPresets } from "@dashboard/hooks/useFilterPresets";
 import useListSettings from "@dashboard/hooks/useListSettings";
 import useNavigator from "@dashboard/hooks/useNavigator";
-import useNotifier from "@dashboard/hooks/useNotifier";
+import { useNotifier } from "@dashboard/hooks/useNotifier";
 import { usePaginationReset } from "@dashboard/hooks/usePaginationReset";
 import usePaginator, {
   createPaginationState,
   PaginatorContext,
 } from "@dashboard/hooks/usePaginator";
-import { commonMessages } from "@dashboard/intl";
 import usePageTypeDelete from "@dashboard/modelTypes/hooks/usePageTypeDelete";
 import { ListViews } from "@dashboard/types";
 import createDialogActionHandlers from "@dashboard/utils/handlers/dialogActionHandlers";
@@ -28,7 +27,11 @@ import { useMemo } from "react";
 import { useIntl } from "react-intl";
 
 import PageTypeListPage from "../../components/PageTypeListPage";
-import { pageTypeListUrl, PageTypeListUrlDialog, PageTypeListUrlQueryParams } from "../../urls";
+import {
+  pageTypeListUrl,
+  type PageTypeListUrlDialog,
+  type PageTypeListUrlQueryParams,
+} from "../../urls";
 import { getFilterVariables, storageUtils } from "./filters";
 import { getSortQueryVariables } from "./sort";
 
@@ -107,7 +110,7 @@ const PageTypeList = ({ params }: PageTypeListProps) => {
       if (data.pageTypeBulkDelete.errors.length === 0) {
         notify({
           status: "success",
-          text: intl.formatMessage(commonMessages.savedChanges),
+          text: intl.formatMessage({ id: "53W0OD", defaultMessage: "Model types deleted" }),
         });
         reset();
         refetch();
@@ -129,12 +132,13 @@ const PageTypeList = ({ params }: PageTypeListProps) => {
       },
     });
 
+  const pageTypesData = mapEdgesToItems(data?.pageTypes);
+  const typesToDeleteForDialog = params.ids?.length ? params.ids : selectedPageTypes;
+
   const pageTypeDeleteData = usePageTypeDelete({
-    selectedTypes: selectedPageTypes,
+    selectedTypes: typesToDeleteForDialog,
     params,
   });
-
-  const pageTypesData = mapEdgesToItems(data?.pageTypes);
 
   return (
     <PaginatorContext.Provider value={paginationValues}>
@@ -180,7 +184,7 @@ const PageTypeList = ({ params }: PageTypeListProps) => {
         <TypeDeleteWarningDialog
           {...pageTypeDeleteData}
           typesData={pageTypesData}
-          typesToDelete={selectedPageTypes}
+          typesToDelete={typesToDeleteForDialog}
           onClose={closeModal}
           onDelete={hanldePageTypeBulkDelete}
           deleteButtonState={pageTypeBulkDeleteOpts.status}

@@ -52,9 +52,18 @@ export const messages = defineMessages({
     id: "DhFqJF",
     defaultMessage: "Edit discount",
   },
+  addDiscount: {
+    id: "HpxNPd",
+    defaultMessage: "Add discount",
+  },
   showMetadata: {
     id: "11ep0q",
     defaultMessage: "Show metadata",
     description: "button",
+  },
+  unknownProductFallback: {
+    id: "GrMiRT",
+    defaultMessage: "this product",
+    description: "fallback product name in remove product confirmation dialog",
   },
 });

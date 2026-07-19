@@ -1,16 +1,16 @@
-import { ProductTypeKindEnum } from "@dashboard/graphql";
+import { type ProductTypeKindEnum } from "@dashboard/graphql";
 import { stringifyQs } from "@dashboard/utils/urls";
 import urlJoin from "url-join";
 
 import {
-  ActiveTab,
-  BulkAction,
-  Dialog,
-  Filters,
-  Pagination,
-  SingleAction,
-  Sort,
-  TabActionDialog,
+  type ActiveTab,
+  type BulkAction,
+  type Dialog,
+  type Filters,
+  type Pagination,
+  type SingleAction,
+  type Sort,
+  type TabActionDialog,
 } from "../types";
 
 const productTypeSection = "/product-types/";
@@ -46,12 +46,14 @@ export const productTypeAddUrl = (params?: ProductTypeAddUrlQueryParams) =>
   productTypeAddPath + "?" + stringifyQs(params);
 
 export const productTypePath = (id: string) => urlJoin(productTypeSection, id);
-type ProductTypeUrlDialog =
+export type ProductTypeUrlDialog =
   | "assign-attribute"
+  | "create-attribute"
   | "unassign-attribute"
   | "unassign-product-attributes"
   | "unassign-variant-attributes"
-  | "remove";
+  | "remove"
+  | "view-metadata";
 export type ProductTypeUrlQueryParams = BulkAction &
   Dialog<ProductTypeUrlDialog> &
   SingleAction & {
